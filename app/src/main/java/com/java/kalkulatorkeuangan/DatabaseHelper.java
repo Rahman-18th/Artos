@@ -188,4 +188,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
         return total;
     }
+
+    public void resetSaldo() {
+        SQLiteDatabase db = this.getWritableDatabase();
+        db.delete("transactions", null, null);
+    }
 }

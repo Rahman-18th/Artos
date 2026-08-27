@@ -1,10 +1,7 @@
 package com.java.kalkulatorkeuangan;
 
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -15,45 +12,74 @@ import androidx.appcompat.app.AppCompatActivity;
 
 public class MainActivity extends AppCompatActivity {
 
+    private SessionManager session;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Inisialisasi SessionManager
+        session = new SessionManager(this);
+
+        // Kalau user sudah login, langsung ke Home
+        if (session.isLoggedIn()) {
+            startActivity(new Intent(MainActivity.this, HomeActivity.class));
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_main);
 
-        Button btnLogin = findViewById(R.id.btnLogin);
-        // Hubungkan dengan EditText Username di XML lu
         EditText etUsername = findViewById(R.id.etUsername);
         EditText etPassword = findViewById(R.id.etPassword);
+        Button btnLogin = findViewById(R.id.btnLogin);
 
         btnLogin.setOnClickListener(v -> {
 
-            // Ambil teks yang diketik dan hilangkan spasi berlebih
-            String inputNama = etUsername.getText().toString().trim();
+            String username = etUsername.getText().toString().trim();
+            String password = etPassword.getText().toString().trim();
 
-            // Cek biar user nggak bisa login kalau namanya kosong
-            if (inputNama.isEmpty()) {
-                Toast.makeText(MainActivity.this, "Masukan Username dan Password", Toast.LENGTH_SHORT).show();
+            // Validasi input
+            if (username.isEmpty() || password.isEmpty()) {
+                Toast.makeText(MainActivity.this,
+                        "Masukkan Username dan Password",
+                        Toast.LENGTH_SHORT).show();
                 return;
             }
 
-            // 1. Simpan nama ke memori HP (SharedPreferences)
-            SharedPreferences prefs = getSharedPreferences("SesiLogin", MODE_PRIVATE);
-            SharedPreferences.Editor editor = prefs.edit();
-            editor.putString("USERNAME", inputNama);
-            editor.apply();
+            // Kalau belum pernah bikin akun
+            if (!session.isUserRegistered()) {
+
+                session.saveUser(username, password);
+                session.login();
+
+                Toast.makeText(MainActivity.this,
+                        "Akun berhasil dibuat",
+                        Toast.LENGTH_SHORT).show();
+
+            }
+            // Kalau akun sudah ada
+            else {
+
+                if (!session.checkLogin(username, password)) {
+
+                    Toast.makeText(MainActivity.this,
+                            "Username atau Password salah",
+                            Toast.LENGTH_SHORT).show();
+
+                    return;
+                }
+
+                session.login();
+            }
 
             etUsername.clearFocus();
             etPassword.clearFocus();
             hideKeyboard();
 
-            new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                // 2. Pindah ke Home
-                Intent intent = new Intent(MainActivity.this, HomeActivity.class);
-                startActivity(intent);
+            startActivity(new Intent(MainActivity.this, HomeActivity.class));
+            finish();
 
-                // Tutup halaman login ini biar user nggak bisa balik ke sini pakai tombol "Back" HP
-                finish();
-            }, 120);
         });
     }
 
@@ -63,10 +89,11 @@ public class MainActivity extends AppCompatActivity {
             view = getWindow().getDecorView();
         }
 
-        InputMethodManager inputMethodManager =
+        InputMethodManager imm =
                 (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (inputMethodManager != null) {
-            inputMethodManager.hideSoftInputFromWindow(view.getWindowToken(), 0);
+
+        if (imm != null) {
+            imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
         }
     }
 }

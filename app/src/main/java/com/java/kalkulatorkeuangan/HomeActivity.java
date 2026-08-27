@@ -15,28 +15,69 @@ import android.graphics.Color;
 
 import android.animation.ObjectAnimator;
 import android.view.animation.DecelerateInterpolator;
+import androidx.appcompat.app.AlertDialog;
+import android.widget.Button;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+
 public class HomeActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        SessionManager session = new SessionManager(this);
+
+        if (!session.isLoggedIn()) {
+            Intent intent = new Intent(this, MainActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_home);
 
         updateDashboardData();
-
         setupCustomBottomNavigation();
 
         View fabAdd = findViewById(R.id.fabAdd);
-        fabAdd.setOnClickListener(v -> {
-            startActivity(new Intent(getApplicationContext(), TambahTransaksiActivity.class));
-        });
+        fabAdd.setOnClickListener(v ->
+                startActivity(new Intent(getApplicationContext(), TambahTransaksiActivity.class)));
+
+        setupLogout();
+    }
+
+    private void setupLogout() {
+
+        ImageView btnLogout = findViewById(R.id.btnLogout);
+
+        btnLogout.setOnClickListener(v ->
+
+                new AlertDialog.Builder(HomeActivity.this)
+                        .setTitle("Logout")
+                        .setMessage("Apakah Anda yakin ingin logout?")
+                        .setPositiveButton("Logout", (dialog, which) -> {
+
+                            SessionManager session = new SessionManager(HomeActivity.this);
+                            session.logout();
+
+                            Intent intent = new Intent(HomeActivity.this, MainActivity.class);
+                            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+
+                            startActivity(intent);
+                            finish();
+
+                        })
+                        .setNegativeButton("Batal", null)
+                        .show()
+        );
     }
 
     @Override
@@ -73,9 +114,8 @@ public class HomeActivity extends AppCompatActivity {
         // --- BAGIAN 0: MENAMPILKAN NAMA USER DINAMIS ---
         TextView tvNamaUser = findViewById(R.id.tvNamaUser);
 
-        SharedPreferences loginPrefs = getSharedPreferences("SesiLogin", MODE_PRIVATE);
-        // Ngambil data "USERNAME", kalau kosong otomatis diisi kata "User"
-        String namaAktif = loginPrefs.getString("USERNAME", "User");
+        SessionManager session = new SessionManager(this);
+        String namaAktif = session.getUsername();
 
         if (tvNamaUser != null) {
             tvNamaUser.setText("👋 Hai, " + namaAktif + "!");
@@ -109,6 +149,12 @@ public class HomeActivity extends AppCompatActivity {
         tvBulanSaldoBulanIni.setText(formatIndonesianMonthYear(currentDate));
         tvSaldoBulanIni.setText(formatSignedRupiah(monthlySaldo));
         bindMonthlyStatus(tvStatusSaldoBulanIni, monthlySaldo);
+
+        // --- BAGIAN 2: TRANSAKSI TERAKHIR (TANGGAL DINAMIS) ---
+        TextView tvTanggalTerakhir = findViewById(R.id.tvTanggalTerakhir);
+        if (tvTanggalTerakhir != null) {
+            tvTanggalTerakhir.setText(formatFullDate(currentDate));
+        }
 
         updateRecentTransactions(dbHelper);
 
@@ -175,6 +221,11 @@ public class HomeActivity extends AppCompatActivity {
         };
 
         return monthNames[date.get(Calendar.MONTH)] + " " + date.get(Calendar.YEAR);
+    }
+
+    private String formatFullDate(Calendar calendar) {
+        SimpleDateFormat sdf = new SimpleDateFormat("EEEE, d MMMM yyyy", new Locale("id", "ID"));
+        return sdf.format(calendar.getTime()).toUpperCase();
     }
 
     private void bindMonthlyStatus(TextView statusView, double monthlySaldo) {

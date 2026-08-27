@@ -22,6 +22,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AlertDialog;
 
 import java.text.NumberFormat;
 import java.text.ParseException;
@@ -66,6 +67,7 @@ public class BudgetActivity extends AppCompatActivity {
         etTargetBudget = findViewById(R.id.etTargetBudget);
         Button btnUpdateBudget = findViewById(R.id.btnUpdateBudget);
         Button btnCancelEditBudget = findViewById(R.id.btnCancelEditBudget);
+        Button btnResetSaldo = findViewById(R.id.btnResetSaldo);
 
         tvSisaBudget = findViewById(R.id.tvSisaBudget);
         tvInfoBudget = findViewById(R.id.tvInfoBudget);
@@ -84,10 +86,30 @@ public class BudgetActivity extends AppCompatActivity {
         budgetPrefs = getSharedPreferences("BudgetPrefs", MODE_PRIVATE);
 
         setupEditBudgetCard(tvBudgetEdit, btnUpdateBudget, btnCancelEditBudget);
+        btnResetSaldo.setOnClickListener(v -> showResetDialog());
         updateBudgetData();
 
         setupCustomBottomNavigation();
+    }
 
+    private void showResetDialog() {
+
+        new AlertDialog.Builder(this)
+                .setTitle("Reset Saldo")
+                .setMessage("Semua transaksi akan dihapus. Yakin ingin melanjutkan?")
+                .setPositiveButton("Reset", (dialog, which) -> {
+
+                    dbHelper.resetSaldo();
+
+                    updateBudgetData();
+
+                    Toast.makeText(this,
+                            "Saldo berhasil direset",
+                            Toast.LENGTH_SHORT).show();
+
+                })
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     @Override
@@ -209,7 +231,7 @@ public class BudgetActivity extends AppCompatActivity {
         });
     }
 
-    private Float par/seBudgetInput(String input) {
+    private Float parseBudgetInput(String input) {
         if (input == null) {
             return null;
         }

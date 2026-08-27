@@ -6,36 +6,56 @@
     android:layout_height="match_parent"
     android:background="@color/home_background"
     android:clipChildren="false"
-    android:clipToPadding="false"
-    android:fitsSystemWindows="true">
+    android:clipToPadding="false">
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:paddingBottom="100dp">
+        android:paddingBottom="15dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:clipChildren="false"
-            android:clipToPadding="false"
             android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingTop="18dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="10dp">
+            android:paddingStart="20dp"
+            android:paddingTop="48dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="20dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/tvNamaUser"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:fontFamily="@font/plus_jakarta_sans_bold"
                 android:text="👋 Hai, User!"
                 android:textColor="@color/home_text_primary"
                 android:textSize="24sp"
                 android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/btnLogout"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:padding="8dp"
+                android:background="@drawable/home_chevron_circle_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Logout"
+                android:src="@android:drawable/ic_lock_power_off"/>
+
+        </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -283,6 +303,7 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvTanggalTerakhir"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
@@ -768,24 +789,34 @@
 
     <FrameLayout
         android:id="@+id/fabAdd"
-        android:layout_width="66dp"
-        android:layout_height="66dp"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="24dp"
-        android:background="@drawable/bg_center_input_button"
+        android:layout_marginBottom="9dp"
         android:clickable="true"
         android:elevation="16dp"
         android:focusable="true"
-        android:foreground="?attr/selectableItemBackgroundBorderless"
+        android:foreground="@drawable/fab_center_oval_ripple"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:translationZ="16dp">
 
-        <ImageView
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+        <FrameLayout
+            android:layout_width="66dp"
+            android:layout_height="66dp"
             android:layout_gravity="center"
-            android:contentDescription="@null"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_input" />
+            android:background="@drawable/bg_center_input_button"
+            android:elevation="16dp"
+            android:translationZ="16dp">
+
+            <ImageView
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_input" />
+        </FrameLayout>
     </FrameLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
