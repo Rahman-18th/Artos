@@ -1,0 +1,106 @@
+package com.java.kalkulatorkeuangan
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.java.kalkulatorkeuangan.core.BudgetRepository
+import com.java.kalkulatorkeuangan.core.TransactionRepository
+import com.java.kalkulatorkeuangan.ui.home.HomeScreen
+import com.java.kalkulatorkeuangan.ui.home.HomeUiState
+import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
+import com.java.kalkulatorkeuangan.utils.DateUtils
+import java.util.Calendar
+
+class HomeActivity : AppCompatActivity() {
+
+    private lateinit var session: SessionManager
+    private lateinit var transactionRepository: TransactionRepository
+    private lateinit var budgetRepository: BudgetRepository
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        session = SessionManager(this)
+        if (!session.isLoggedIn) {
+            val intent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+            startActivity(intent)
+            finish()
+            return
+        }
+
+        transactionRepository = TransactionRepository(this)
+        budgetRepository = BudgetRepository(this)
+
+        setContent {
+            ArtosTheme {
+                var uiState by remember { mutableStateOf(loadDashboardState()) }
+                val lifecycleOwner = LocalLifecycleOwner.current
+
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            uiState = loadDashboardState()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                    }
+                }
+
+                HomeScreen(
+                    uiState = uiState,
+                    onNavigatePengeluaran = { openBottomNavActivity(PengeluaranActivity::class.java) },
+                    onNavigateBudget = { openBottomNavActivity(BudgetActivity::class.java) },
+                    onNavigateRiwayat = { openBottomNavActivity(RiwayatActivity::class.java) },
+                    onAddTransaction = {
+                        startActivity(Intent(applicationContext, TambahTransaksiActivity::class.java))
+                    },
+                    onConfirmLogout = {
+                        session.logout()
+                        val intent = Intent(this@HomeActivity, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                        }
+                        startActivity(intent)
+                        finish()
+                    }
+                )
+            }
+        }
+    }
+
+    private fun loadDashboardState(): HomeUiState {
+        val currentDate = Calendar.getInstance()
+        val currentMonth = currentDate.get(Calendar.MONTH) + 1
+        val currentYear = currentDate.get(Calendar.YEAR)
+
+        // Ensure legacy budget preferences are migrated before reading dashboard summary
+        budgetRepository.getBudgetSummary(currentMonth, currentYear)
+        val summary = transactionRepository.getDashboardSummary(currentMonth, currentYear)
+
+        return HomeUiState(
+            username = session.username,
+            monthYearLabel = DateUtils.formatIndonesianMonthYear(currentDate),
+            fullDateLabel = DateUtils.formatFullDate(currentDate),
+            summary = summary
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openBottomNavActivity(destination: Class<*>) {
+        startActivity(Intent(applicationContext, destination))
+        overridePendingTransition(0, 0)
+        finish()
+    }
+}
