@@ -1,0 +1,101 @@
+package com.java.kalkulatorkeuangan
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.java.kalkulatorkeuangan.core.ArtosModels
+import com.java.kalkulatorkeuangan.core.BudgetRepository
+import com.java.kalkulatorkeuangan.core.TransactionRepository
+import com.java.kalkulatorkeuangan.ui.budget.BudgetScreen
+import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
+import java.util.Calendar
+
+class BudgetActivity : AppCompatActivity() {
+
+    private lateinit var transactionRepository: TransactionRepository
+    private lateinit var budgetRepository: BudgetRepository
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        transactionRepository = TransactionRepository(this)
+        budgetRepository = BudgetRepository(this)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                openBottomNavActivity(HomeActivity::class.java)
+            }
+        })
+
+        setContent {
+            ArtosTheme {
+                var summary by remember { mutableStateOf(loadBudgetSummary()) }
+                val lifecycleOwner = LocalLifecycleOwner.current
+
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            summary = loadBudgetSummary()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                    }
+                }
+
+                BudgetScreen(
+                    summary = summary,
+                    onSaveBudget = { newAmount ->
+                        val now = Calendar.getInstance()
+                        val saved = budgetRepository.setBudget(
+                            now.get(Calendar.MONTH) + 1,
+                            now.get(Calendar.YEAR),
+                            newAmount
+                        )
+                        if (saved) {
+                            summary = loadBudgetSummary()
+                            Toast.makeText(this@BudgetActivity, "Budget berhasil diperbarui", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this@BudgetActivity, "Gagal memperbarui budget", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onConfirmResetSaldo = {
+                        transactionRepository.resetTransactions()
+                        summary = loadBudgetSummary()
+                        Toast.makeText(this@BudgetActivity, "Saldo berhasil direset", Toast.LENGTH_SHORT).show()
+                    },
+                    onNavigateHome = { openBottomNavActivity(HomeActivity::class.java) },
+                    onNavigatePengeluaran = { openBottomNavActivity(PengeluaranActivity::class.java) },
+                    onNavigateRiwayat = { openBottomNavActivity(RiwayatActivity::class.java) },
+                    onAddTransaction = {
+                        startActivity(Intent(applicationContext, TambahTransaksiActivity::class.java))
+                    }
+                )
+            }
+        }
+    }
+
+    private fun loadBudgetSummary(): ArtosModels.BudgetSummary {
+        val now = Calendar.getInstance()
+        return budgetRepository.getBudgetSummary(now.get(Calendar.MONTH) + 1, now.get(Calendar.YEAR))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openBottomNavActivity(destination: Class<*>) {
+        startActivity(Intent(applicationContext, destination))
+        overridePendingTransition(0, 0)
+        finish()
+    }
+}
