@@ -41,7 +41,6 @@ dependencies {
     implementation(libs.activity.ktx)
     implementation(libs.activity.compose)
     implementation(libs.appcompat)
-    implementation(libs.constraintlayout)
     implementation(libs.material)
 
     implementation(platform(libs.compose.bom))
