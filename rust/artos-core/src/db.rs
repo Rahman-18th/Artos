@@ -8,7 +8,7 @@ use crate::utils::{
     TYPE_PENGELUARAN, TYPE_TRANSFER,
 };
 
-pub const CURRENT_DB_VERSION: i32 = 4;
+pub const CURRENT_DB_VERSION: i32 = 5;
 
 pub struct ArtosDb {
     conn: Connection,
@@ -48,6 +48,10 @@ impl ArtosDb {
 
         if version < 4 {
             self.migrate_to_v4()?;
+        }
+
+        if version < 5 {
+            self.migrate_to_v5()?;
         }
 
         Ok(())
@@ -259,11 +263,41 @@ impl ArtosDb {
             .map_err(|e| format!("Gagal menambah kolom destination_wallet_id: {}", e))?;
         }
 
-        tx.pragma_update(None, "user_version", CURRENT_DB_VERSION)
+        tx.pragma_update(None, "user_version", 4)
             .map_err(|e| format!("Gagal memperbarui user_version ke 4: {}", e))?;
 
         tx.commit()
             .map_err(|e| format!("Gagal commit migrasi v4: {}", e))?;
+
+        Ok(())
+    }
+
+    fn migrate_to_v5(&mut self) -> Result<(), String> {
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("Gagal memulai transaksi migrasi v5: {}", e))?;
+
+        tx.execute(
+            "CREATE TABLE IF NOT EXISTS category_budgets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                month INTEGER NOT NULL,
+                year INTEGER NOT NULL,
+                category TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(month, year, category)
+            )",
+            [],
+        )
+        .map_err(|e| format!("Gagal membuat tabel category_budgets: {}", e))?;
+
+        tx.pragma_update(None, "user_version", CURRENT_DB_VERSION)
+            .map_err(|e| format!("Gagal memperbarui user_version ke 5: {}", e))?;
+
+        tx.commit()
+            .map_err(|e| format!("Gagal commit migrasi v5: {}", e))?;
 
         Ok(())
     }
@@ -809,6 +843,84 @@ impl ArtosDb {
         }
         self.set_budget(month, year, legacy_amount)?;
         Ok(true)
+    }
+
+    // ==================== CATEGORY BUDGETS ====================
+
+    pub fn set_category_budget(
+        &self,
+        month: i32,
+        year: i32,
+        category: &str,
+        amount: i64,
+    ) -> Result<i64, String> {
+        if !(1..=12).contains(&month) {
+            return Err("Bulan budget harus antara 1 dan 12".to_string());
+        }
+        if year < 1970 || year > 9999 {
+            return Err("Tahun budget tidak valid".to_string());
+        }
+        if amount <= 0 {
+            return Err("Nominal budget kategori harus lebih dari 0".to_string());
+        }
+        let norm_cat = normalize_category(category, TYPE_PENGELUARAN);
+        let now = now_iso_utc();
+
+        self.conn
+            .execute(
+                "INSERT INTO category_budgets (month, year, category, amount, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT(month, year, category) DO UPDATE SET
+                   amount = excluded.amount,
+                   updated_at = excluded.updated_at",
+                params![month, year, norm_cat, amount, now, now],
+            )
+            .map_err(|e| format!("Gagal menyimpan budget kategori: {}", e))?;
+
+        let id: i64 = self
+            .conn
+            .query_row(
+                "SELECT id FROM category_budgets WHERE month = ?1 AND year = ?2 AND category = ?3",
+                params![month, year, norm_cat],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Gagal membaca id budget kategori: {}", e))?;
+        Ok(id)
+    }
+
+    pub fn delete_category_budget(&self, id: i64) -> Result<bool, String> {
+        if id <= 0 {
+            return Err("ID budget kategori tidak valid".to_string());
+        }
+        let affected = self
+            .conn
+            .execute("DELETE FROM category_budgets WHERE id = ?1", params![id])
+            .map_err(|e| format!("Gagal menghapus budget kategori: {}", e))?;
+        Ok(affected > 0)
+    }
+
+    pub fn get_raw_category_budgets(&self, month: i32, year: i32) -> Result<Vec<(i64, String, i64)>, String> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT id, category, amount
+                 FROM category_budgets
+                 WHERE month = ?1 AND year = ?2
+                 ORDER BY category ASC",
+            )
+            .map_err(|e| format!("Gagal menyiapkan query category_budgets: {}", e))?;
+
+        let rows = stmt
+            .query_map(params![month, year], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .map_err(|e| format!("Gagal membaca category_budgets: {}", e))?;
+
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(r.map_err(|e| format!("Gagal parsing category_budget: {}", e))?);
+        }
+        Ok(list)
     }
 
     // ==================== AUTH & SESSION ====================

@@ -71,6 +71,18 @@ public final class ArtosCoreBridge {
             long amount
     );
 
+    public static native String nativeGetCategoryBudgets(String dbPath, int month, int year);
+
+    public static native String nativeSetCategoryBudget(
+            String dbPath,
+            int month,
+            int year,
+            String category,
+            long amount
+    );
+
+    public static native String nativeDeleteCategoryBudget(String dbPath, long id);
+
     public static native String nativeGetExpenseAnalysis(String dbPath, int month, int year);
 
     public static native String nativeGetWalletOverview(String dbPath);

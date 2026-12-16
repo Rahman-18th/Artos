@@ -246,6 +246,58 @@ pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nat
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetCategoryBudgets(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    month: jint,
+    year: jint,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| finance::calculate_category_budgets(db, month, year)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeSetCategoryBudget(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    month: jint,
+    year: jint,
+    category: JString,
+    amount: jlong,
+) -> jstring {
+    let res = (|| {
+        let p = get_str(&mut env, db_path)?;
+        let c = get_str(&mut env, category)?;
+        Ok::<_, String>((p, c))
+    })();
+
+    let wrapped = match res {
+        Ok((p, c)) => with_db(&p, |db| db.set_category_budget(month, year, &c, amount)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeDeleteCategoryBudget(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    id: jlong,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| db.delete_category_budget(id)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetExpenseAnalysis(
     mut env: JNIEnv,
     _class: JClass,
@@ -686,5 +738,42 @@ mod tests {
         assert_eq!(all[0].wallet_id, overview.wallets[0].id);
 
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_category_based_budgets_and_over_budget_indicator() {
+        let db = ArtosDb::open_in_memory().unwrap();
+        let w = db.get_default_wallet_id().unwrap();
+
+        let food_id = db.set_category_budget(4, 2026, "Makanan", 500_000).unwrap();
+        let _snack_id = db.set_category_budget(4, 2026, "Camilan", 200_000).unwrap();
+        let _bill_id = db.set_category_budget(4, 2026, "Tagihan", 1_000_000).unwrap();
+
+        db.insert_transaction("Pengeluaran", 600_000, "Makanan", "Makan bulan ini", "2026-04-10", w)
+            .unwrap();
+        db.insert_transaction("Pengeluaran", 180_000, "Camilan", "Kopi", "2026-04-12", w)
+            .unwrap();
+        db.insert_transaction("Pengeluaran", 250_000, "Tagihan", "Listrik", "2026-04-15", w)
+            .unwrap();
+
+        let items = finance::calculate_category_budgets(&db, 4, 2026).unwrap();
+        assert_eq!(items.len(), 3);
+
+        // Sorted highest percentage first: Makanan (120% exceeded) -> Camilan (90% warning) -> Tagihan (25% safe)
+        assert_eq!(items[0].category, "Makanan");
+        assert_eq!(items[0].status, "exceeded");
+        assert_eq!(items[0].remaining_budget, -100_000);
+        assert_eq!(items[0].progress_percent, 100);
+
+        assert_eq!(items[1].category, "Camilan");
+        assert_eq!(items[1].status, "warning");
+        assert_eq!(items[1].remaining_budget, 20_000);
+
+        assert_eq!(items[2].category, "Tagihan");
+        assert_eq!(items[2].status, "safe");
+        assert_eq!(items[2].remaining_budget, 750_000);
+
+        assert!(db.delete_category_budget(food_id).unwrap());
+        assert_eq!(finance::calculate_category_budgets(&db, 4, 2026).unwrap().len(), 2);
     }
 }

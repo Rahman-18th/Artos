@@ -3,8 +3,8 @@ use std::collections::HashMap;
 
 use crate::db::ArtosDb;
 use crate::models::{
-    BudgetSummary, CategorySummary, DashboardSummary, ExpenseAnalysisResponse, SixMonthChart,
-    Transaction,
+    BudgetSummary, CategoryBudgetItem, CategorySummary, DashboardSummary, ExpenseAnalysisResponse,
+    SixMonthChart, Transaction,
 };
 use crate::utils::{
     is_same_month_year, normalize_category, parse_date, short_indonesian_month, TYPE_PEMASUKAN,
@@ -129,6 +129,73 @@ pub fn calculate_budget_summary(
         progress_percent,
         status,
     })
+}
+
+pub fn calculate_category_budgets(
+    db: &ArtosDb,
+    month: i32,
+    year: i32,
+) -> Result<Vec<CategoryBudgetItem>, String> {
+    let raw_budgets = db.get_raw_category_budgets(month, year)?;
+    if raw_budgets.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let all_tx = db.get_all_transactions()?;
+    let mut spent_by_category: HashMap<String, i64> = HashMap::new();
+    for tx in &all_tx {
+        if tx.tx_type.eq_ignore_ascii_case(TYPE_PENGELUARAN)
+            && is_same_month_year(&tx.date, month, year)
+        {
+            let cat = normalize_category(&tx.category, &tx.tx_type);
+            *spent_by_category.entry(cat).or_insert(0) += tx.amount;
+        }
+    }
+
+    let mut items: Vec<CategoryBudgetItem> = raw_budgets
+        .into_iter()
+        .map(|(id, category, target_budget)| {
+            let used_amount = *spent_by_category.get(&category).unwrap_or(&0);
+            let remaining_budget = target_budget - used_amount;
+            let used_percentage = if target_budget > 0 {
+                (used_amount as f64 / target_budget as f64) * 100.0
+            } else {
+                0.0
+            };
+            let progress_percent = (used_percentage.round() as i32).clamp(0, 100);
+            let status = if used_percentage < 80.0 {
+                "safe"
+            } else if used_percentage <= 100.0 {
+                "warning"
+            } else {
+                "exceeded"
+            }
+            .to_string();
+
+            CategoryBudgetItem {
+                id,
+                month,
+                year,
+                category,
+                target_budget,
+                used_amount,
+                remaining_budget,
+                used_percentage,
+                progress_percent,
+                status,
+            }
+        })
+        .collect();
+
+    // Sort highest usage percentage first so over-budget items appear at top
+    items.sort_by(|a, b| {
+        b.used_percentage
+            .partial_cmp(&a.used_percentage)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| a.category.to_lowercase().cmp(&b.category.to_lowercase()))
+    });
+
+    Ok(items)
 }
 
 pub fn calculate_expense_analysis(

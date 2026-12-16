@@ -41,12 +41,14 @@ class BudgetActivity : AppCompatActivity() {
         setContent {
             ArtosTheme {
                 var summary by remember { mutableStateOf(loadBudgetSummary()) }
+                var categoryBudgets by remember { mutableStateOf(loadCategoryBudgets()) }
                 val lifecycleOwner = LocalLifecycleOwner.current
 
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
                             summary = loadBudgetSummary()
+                            categoryBudgets = loadCategoryBudgets()
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -57,6 +59,7 @@ class BudgetActivity : AppCompatActivity() {
 
                 BudgetScreen(
                     summary = summary,
+                    categoryBudgets = categoryBudgets,
                     onSaveBudget = { newAmount ->
                         val now = Calendar.getInstance()
                         val saved = budgetRepository.setBudget(
@@ -71,9 +74,34 @@ class BudgetActivity : AppCompatActivity() {
                             Toast.makeText(this@BudgetActivity, "Gagal memperbarui budget", Toast.LENGTH_SHORT).show()
                         }
                     },
+                    onSaveCategoryBudget = { category, amount ->
+                        val now = Calendar.getInstance()
+                        val saved = budgetRepository.setCategoryBudget(
+                            now.get(Calendar.MONTH) + 1,
+                            now.get(Calendar.YEAR),
+                            category,
+                            amount
+                        )
+                        if (saved) {
+                            categoryBudgets = loadCategoryBudgets()
+                            Toast.makeText(this@BudgetActivity, "Budget $category disimpan", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this@BudgetActivity, "Gagal menyimpan budget kategori", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onDeleteCategoryBudget = { id ->
+                        val deleted = budgetRepository.deleteCategoryBudget(id)
+                        if (deleted) {
+                            categoryBudgets = loadCategoryBudgets()
+                            Toast.makeText(this@BudgetActivity, "Budget kategori dihapus", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this@BudgetActivity, "Gagal menghapus budget kategori", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onConfirmResetSaldo = {
                         transactionRepository.resetTransactions()
                         summary = loadBudgetSummary()
+                        categoryBudgets = loadCategoryBudgets()
                         Toast.makeText(this@BudgetActivity, "Saldo berhasil direset", Toast.LENGTH_SHORT).show()
                     },
                     onNavigateHome = { openBottomNavActivity(HomeActivity::class.java) },
@@ -90,6 +118,11 @@ class BudgetActivity : AppCompatActivity() {
     private fun loadBudgetSummary(): ArtosModels.BudgetSummary {
         val now = Calendar.getInstance()
         return budgetRepository.getBudgetSummary(now.get(Calendar.MONTH) + 1, now.get(Calendar.YEAR))
+    }
+
+    private fun loadCategoryBudgets(): List<ArtosModels.CategoryBudgetItem> {
+        val now = Calendar.getInstance()
+        return budgetRepository.getCategoryBudgets(now.get(Calendar.MONTH) + 1, now.get(Calendar.YEAR))
     }
 
     @Suppress("DEPRECATION")

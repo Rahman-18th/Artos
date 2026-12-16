@@ -3,10 +3,13 @@ package com.java.kalkulatorkeuangan.core;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 
 public class BudgetRepository {
     private static final String LEGACY_PREF_NAME = "BudgetPrefs";
@@ -68,6 +71,59 @@ public class BudgetRepository {
         String raw = ArtosCoreBridge.nativeSetBudget(dbPath, month, year, amount);
         try {
             return new JSONObject(raw).optBoolean("ok", false);
+        } catch (JSONException e) {
+            return false;
+        }
+    }
+
+    public List<ArtosModels.CategoryBudgetItem> getCategoryBudgets(int month, int year) {
+        List<ArtosModels.CategoryBudgetItem> result = new ArrayList<>();
+        String raw = ArtosCoreBridge.nativeGetCategoryBudgets(dbPath, month, year);
+        try {
+            JSONObject root = new JSONObject(raw);
+            if (root.optBoolean("ok", false) && !root.isNull("data")) {
+                JSONArray arr = root.getJSONArray("data");
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    result.add(new ArtosModels.CategoryBudgetItem(
+                            o.optLong("id", 0L),
+                            o.optInt("month", month),
+                            o.optInt("year", year),
+                            o.optString("category", "Lainnya"),
+                            o.optLong("target_budget", 0L),
+                            o.optLong("used_amount", 0L),
+                            o.optLong("remaining_budget", 0L),
+                            o.optDouble("used_percentage", 0.0),
+                            o.optInt("progress_percent", 0),
+                            o.optString("status", "safe")
+                    ));
+                }
+            }
+        } catch (JSONException ignored) {
+        }
+        return result;
+    }
+
+    public boolean setCategoryBudget(int month, int year, String category, long amount) {
+        String raw = ArtosCoreBridge.nativeSetCategoryBudget(
+                dbPath,
+                month,
+                year,
+                category == null ? "" : category,
+                amount
+        );
+        try {
+            return new JSONObject(raw).optBoolean("ok", false);
+        } catch (JSONException e) {
+            return false;
+        }
+    }
+
+    public boolean deleteCategoryBudget(long id) {
+        String raw = ArtosCoreBridge.nativeDeleteCategoryBudget(dbPath, id);
+        try {
+            JSONObject obj = new JSONObject(raw);
+            return obj.optBoolean("ok", false) && obj.optBoolean("data", false);
         } catch (JSONException e) {
             return false;
         }

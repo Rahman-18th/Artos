@@ -118,6 +118,43 @@ public final class ArtosModels {
         }
     }
 
+    public static final class CategoryBudgetItem {
+        public final long id;
+        public final int month;
+        public final int year;
+        public final String category;
+        public final long targetBudget;
+        public final long usedAmount;
+        public final long remainingBudget;
+        public final double usedPercentage;
+        public final int progressPercent;
+        public final String status;
+
+        public CategoryBudgetItem(
+                long id,
+                int month,
+                int year,
+                String category,
+                long targetBudget,
+                long usedAmount,
+                long remainingBudget,
+                double usedPercentage,
+                int progressPercent,
+                String status
+        ) {
+            this.id = id;
+            this.month = month;
+            this.year = year;
+            this.category = category;
+            this.targetBudget = targetBudget;
+            this.usedAmount = usedAmount;
+            this.remainingBudget = remainingBudget;
+            this.usedPercentage = usedPercentage;
+            this.progressPercent = progressPercent;
+            this.status = status;
+        }
+    }
+
     public static final class CategorySummary {
         public final String category;
         public final long total;

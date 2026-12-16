@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -57,15 +59,32 @@ import com.java.kalkulatorkeuangan.ui.components.ArtosTab
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
+import com.java.kalkulatorkeuangan.utils.CategoryUtils
 import com.java.kalkulatorkeuangan.utils.CurrencyUtils
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.round
 
+private val EXPENSE_BUDGET_CATEGORIES = listOf(
+    "Makanan",
+    "Camilan",
+    "Belanja",
+    "Tagihan",
+    "Kesehatan",
+    "Edukasi",
+    "Hiburan",
+    "Tabungan",
+    "Sewa Kos",
+    "Lainnya"
+)
+
 @Composable
 fun BudgetScreen(
     summary: ArtosModels.BudgetSummary,
+    categoryBudgets: List<ArtosModels.CategoryBudgetItem>,
     onSaveBudget: (Long) -> Unit,
+    onSaveCategoryBudget: (category: String, amount: Long) -> Unit,
+    onDeleteCategoryBudget: (id: Long) -> Unit,
     onConfirmResetSaldo: () -> Unit,
     onNavigateHome: () -> Unit,
     onNavigatePengeluaran: () -> Unit,
@@ -77,6 +96,8 @@ fun BudgetScreen(
         mutableStateOf(CurrencyUtils.formatPlainNumber(summary.targetBudget))
     }
     var showResetDialog by remember { mutableStateOf(false) }
+    var showAddCategoryDialog by remember { mutableStateOf(false) }
+    var editingCategoryItem by remember { mutableStateOf<ArtosModels.CategoryBudgetItem?>(null) }
 
     val animatedProgress by animateFloatAsState(
         targetValue = (summary.progressPercent / 100f).coerceIn(0f, 1f),
@@ -322,6 +343,66 @@ fun BudgetScreen(
                 BudgetStatusCard(status = summary.status)
             }
 
+            // Category-Based Budget Section (Milestone 2.2)
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Budget per Kategori",
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = ArtosColors.TextPrimary
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ArtosColors.PrimaryGreen)
+                            .clickable { showAddCategoryDialog = true }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "+ Atur Kategori",
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            if (categoryBudgets.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ArtosColors.CardSurface)
+                            .border(1.dp, ArtosColors.Border, RoundedCornerShape(14.dp))
+                            .padding(16.dp)
+                    ) {
+                        Text(
+                            text = "Belum ada batas budget per kategori. Tap \"+ Atur Kategori\" untuk membatasi pengeluaran Makanan, Belanja, Tagihan, dll.",
+                            fontFamily = PlusJakartaSans,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            color = ArtosColors.TextMuted
+                        )
+                    }
+                }
+            } else {
+                items(categoryBudgets, key = { it.id }) { item ->
+                    CategoryBudgetCard(
+                        item = item,
+                        onClick = { editingCategoryItem = item }
+                    )
+                }
+            }
+
             item {
                 OutlinedButton(
                     onClick = { showResetDialog = true },
@@ -340,6 +421,38 @@ fun BudgetScreen(
                 }
             }
         }
+    }
+
+    if (showAddCategoryDialog) {
+        CategoryBudgetEditorDialog(
+            title = "Atur Budget Kategori",
+            initialCategory = EXPENSE_BUDGET_CATEGORIES.first(),
+            initialAmount = 0L,
+            lockCategory = false,
+            onDismiss = { showAddCategoryDialog = false },
+            onSave = { cat, amt ->
+                showAddCategoryDialog = false
+                onSaveCategoryBudget(cat, amt)
+            }
+        )
+    }
+
+    editingCategoryItem?.let { item ->
+        CategoryBudgetEditorDialog(
+            title = "Edit Budget ${item.category}",
+            initialCategory = item.category,
+            initialAmount = item.targetBudget,
+            lockCategory = true,
+            onDismiss = { editingCategoryItem = null },
+            onSave = { cat, amt ->
+                editingCategoryItem = null
+                onSaveCategoryBudget(cat, amt)
+            },
+            onDelete = {
+                editingCategoryItem = null
+                onDeleteCategoryBudget(item.id)
+            }
+        )
     }
 
     if (showResetDialog) {
@@ -387,6 +500,229 @@ fun BudgetScreen(
             }
         )
     }
+}
+
+@Composable
+private fun CategoryBudgetCard(
+    item: ArtosModels.CategoryBudgetItem,
+    onClick: () -> Unit
+) {
+    val iconRes = CategoryUtils.getTransactionIconRes(item.category, CategoryUtils.TYPE_PENGELUARAN)
+    val (badgeBg, badgeColor, badgeLabel, barColor) = when (item.status) {
+        "exceeded" -> Quad(ArtosColors.SoftRed, ArtosColors.DangerRed, "Over Budget", ArtosColors.DangerRed)
+        "warning" -> Quad(Color(0xFFFFF0B8), Color(0xFF8A4600), "Hampir Habis", ArtosColors.ProgressOrange)
+        else -> Quad(ArtosColors.SoftGreen, ArtosColors.PrimaryGreen, "Aman", ArtosColors.PrimaryGreen)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(ArtosColors.CardSurface)
+            .border(
+                width = 1.dp,
+                color = if (item.status == "exceeded") ArtosColors.DangerRed.copy(alpha = 0.45f) else ArtosColors.Border,
+                shape = RoundedCornerShape(16.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(ArtosColors.Background),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = item.category,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.category,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = ArtosColors.TextPrimary
+                )
+                Text(
+                    text = "Sisa ${CurrencyUtils.formatBudgetSignedRupiah(item.remainingBudget)}",
+                    fontFamily = RobotoNumbers,
+                    fontSize = 11.sp,
+                    color = if (item.remainingBudget < 0) ArtosColors.DangerRed else ArtosColors.TextMuted
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(badgeBg)
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "$badgeLabel · ${formatPercentage(item.usedPercentage)}",
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.sp,
+                    color = badgeColor
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        LinearProgressIndicator(
+            progress = { (item.progressPercent / 100f).coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(50)),
+            color = barColor,
+            trackColor = ArtosColors.ProgressTrack,
+            strokeCap = StrokeCap.Round
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = CurrencyUtils.formatRupiah(item.usedAmount),
+                fontFamily = RobotoNumbers,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+                color = if (item.status == "exceeded") ArtosColors.DangerRed else ArtosColors.TextPrimary
+            )
+            Text(
+                text = "Target ${CurrencyUtils.formatRupiah(item.targetBudget)}",
+                fontFamily = RobotoNumbers,
+                fontSize = 11.sp,
+                color = ArtosColors.TextMuted
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryBudgetEditorDialog(
+    title: String,
+    initialCategory: String,
+    initialAmount: Long,
+    lockCategory: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (category: String, amount: Long) -> Unit,
+    onDelete: (() -> Unit)? = null
+) {
+    var selectedCategory by remember { mutableStateOf(initialCategory) }
+    var amountText by remember {
+        mutableStateOf(if (initialAmount > 0) CurrencyUtils.formatPlainNumber(initialAmount) else "")
+    }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        title = {
+            Text(
+                text = title,
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Bold,
+                color = ArtosColors.TextPrimary
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!lockCategory) {
+                    Text(
+                        text = "Pilih Kategori",
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        color = ArtosColors.TextMuted
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(EXPENSE_BUDGET_CATEGORIES) { cat ->
+                            val active = cat == selectedCategory
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (active) ArtosColors.PrimaryGreen else ArtosColors.Background)
+                                    .border(1.dp, if (active) ArtosColors.PrimaryGreen else ArtosColors.Border, RoundedCornerShape(50))
+                                    .clickable { selectedCategory = cat }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = cat,
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                    color = if (active) Color.White else ArtosColors.TextPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { raw ->
+                        val digits = CurrencyUtils.cleanNominalInput(raw)
+                        amountText = if (digits.isEmpty()) "" else CurrencyUtils.formatNominalInput(digits)
+                        errorMsg = null
+                    },
+                    label = { Text("Batas Budget Bulanan", fontFamily = PlusJakartaSans) },
+                    prefix = { Text("Rp ", fontFamily = RobotoNumbers) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(errorMsg!!, fontFamily = PlusJakartaSans, fontSize = 12.sp, color = ArtosColors.DangerRed)
+                }
+
+                if (onDelete != null) {
+                    OutlinedButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ArtosColors.DangerRed),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Hapus Budget Kategori", fontFamily = PlusJakartaSans, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val amt = CurrencyUtils.parseLongAmount(amountText)
+                    if (amt == null || amt <= 0) {
+                        errorMsg = "Masukkan nominal budget yang valid"
+                        return@TextButton
+                    }
+                    onSave(selectedCategory, amt)
+                }
+            ) {
+                Text("Simpan", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal", fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
+            }
+        }
+    )
 }
 
 @Composable
@@ -461,5 +797,5 @@ private fun formatPercentage(percentage: Double): String {
     if (abs(percentage - round(percentage)) < 0.05) {
         return String.format(Locale.getDefault(), "%.0f%%", percentage)
     }
-    return String.format(Locale("id", "ID"), "%.1f%%", percentage)
+    return String.format(Locale.forLanguageTag("id-ID"), "%.1f%%", percentage)
 }
