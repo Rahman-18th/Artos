@@ -83,6 +83,27 @@ public final class ArtosCoreBridge {
 
     public static native String nativeDeleteCategoryBudget(String dbPath, long id);
 
+    public static native String nativeGetSavingGoals(String dbPath);
+
+    public static native String nativeCreateSavingGoal(
+            String dbPath,
+            String name,
+            long targetAmount,
+            String targetDate
+    );
+
+    public static native String nativeDepositToGoal(
+            String dbPath,
+            long goalId,
+            long amount,
+            String note,
+            String date
+    );
+
+    public static native String nativeGetGoalDeposits(String dbPath, long goalId);
+
+    public static native String nativeDeleteSavingGoal(String dbPath, long goalId);
+
     public static native String nativeGetExpenseAnalysis(String dbPath, int month, int year);
 
     public static native String nativeGetWalletOverview(String dbPath);

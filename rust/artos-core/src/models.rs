@@ -72,6 +72,30 @@ pub struct CategoryBudgetItem {
     pub status: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SavingGoal {
+    pub id: i64,
+    pub name: String,
+    pub target_amount: i64,
+    pub current_amount: i64,
+    pub remaining_amount: i64,
+    pub progress_percent: i32,
+    pub target_date: String,
+    pub is_completed: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct GoalDeposit {
+    pub id: i64,
+    pub goal_id: i64,
+    pub amount: i64,
+    pub note: String,
+    pub date: String,
+    pub created_at: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DashboardSummary {
     pub total_income: i64,

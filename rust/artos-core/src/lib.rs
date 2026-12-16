@@ -298,6 +298,94 @@ pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nat
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetSavingGoals(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| db.get_saving_goals()),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeCreateSavingGoal(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    name: JString,
+    target_amount: jlong,
+    target_date: JString,
+) -> jstring {
+    let res = (|| {
+        let p = get_str(&mut env, db_path)?;
+        let n = get_str(&mut env, name)?;
+        let td = get_str(&mut env, target_date)?;
+        Ok::<_, String>((p, n, td))
+    })();
+
+    let wrapped = match res {
+        Ok((p, n, td)) => with_db(&p, |db| db.create_saving_goal(&n, target_amount, &td)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeDepositToGoal(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    goal_id: jlong,
+    amount: jlong,
+    note: JString,
+    date: JString,
+) -> jstring {
+    let res = (|| {
+        let p = get_str(&mut env, db_path)?;
+        let n = get_str(&mut env, note)?;
+        let d = get_str(&mut env, date)?;
+        Ok::<_, String>((p, n, d))
+    })();
+
+    let wrapped = match res {
+        Ok((p, n, d)) => with_db(&p, |db| db.deposit_to_goal(goal_id, amount, &n, &d)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetGoalDeposits(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    goal_id: jlong,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| db.get_goal_deposits(goal_id)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeDeleteSavingGoal(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    goal_id: jlong,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| db.delete_saving_goal(goal_id)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetExpenseAnalysis(
     mut env: JNIEnv,
     _class: JClass,
@@ -775,5 +863,39 @@ mod tests {
 
         assert!(db.delete_category_budget(food_id).unwrap());
         assert_eq!(finance::calculate_category_budgets(&db, 4, 2026).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn test_saving_goals_deposit_completion_and_history() {
+        let mut db = ArtosDb::open_in_memory().unwrap();
+        let goal = db
+            .create_saving_goal("Dana Darurat", 1_000_000, "2026-12-31")
+            .unwrap();
+        assert_eq!(goal.current_amount, 0);
+        assert_eq!(goal.remaining_amount, 1_000_000);
+        assert!(!goal.is_completed);
+
+        let after_first = db
+            .deposit_to_goal(goal.id, 400_000, "Setoran awal", "2026-04-05")
+            .unwrap();
+        assert_eq!(after_first.current_amount, 400_000);
+        assert_eq!(after_first.progress_percent, 40);
+        assert!(!after_first.is_completed);
+
+        let after_second = db
+            .deposit_to_goal(goal.id, 600_000, "Bonus proyek", "2026-04-20")
+            .unwrap();
+        assert_eq!(after_second.current_amount, 1_000_000);
+        assert_eq!(after_second.remaining_amount, 0);
+        assert_eq!(after_second.progress_percent, 100);
+        assert!(after_second.is_completed);
+
+        let history = db.get_goal_deposits(goal.id).unwrap();
+        assert_eq!(history.len(), 2);
+        assert_eq!(history[0].note, "Bonus proyek");
+        assert_eq!(history[1].note, "Setoran awal");
+
+        assert!(db.delete_saving_goal(goal.id).unwrap());
+        assert!(db.get_saving_goals().unwrap().is_empty());
     }
 }

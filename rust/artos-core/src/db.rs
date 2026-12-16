@@ -1,14 +1,14 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::auth::{hash_password, verify_password};
-use crate::models::{AuthSession, Budget, Transaction, Wallet, WalletOverview};
+use crate::models::{AuthSession, Budget, GoalDeposit, SavingGoal, Transaction, Wallet, WalletOverview};
 use crate::utils::{
     normalize_category, normalize_date, normalize_wallet_type, now_iso_utc, validate_transaction,
     DEFAULT_BUDGET_AMOUNT, DEFAULT_WALLET_NAME, DEFAULT_WALLET_TYPE, TYPE_PEMASUKAN,
     TYPE_PENGELUARAN, TYPE_TRANSFER,
 };
 
-pub const CURRENT_DB_VERSION: i32 = 5;
+pub const CURRENT_DB_VERSION: i32 = 6;
 
 pub struct ArtosDb {
     conn: Connection,
@@ -52,6 +52,10 @@ impl ArtosDb {
 
         if version < 5 {
             self.migrate_to_v5()?;
+        }
+
+        if version < 6 {
+            self.migrate_to_v6()?;
         }
 
         Ok(())
@@ -293,11 +297,55 @@ impl ArtosDb {
         )
         .map_err(|e| format!("Gagal membuat tabel category_budgets: {}", e))?;
 
-        tx.pragma_update(None, "user_version", CURRENT_DB_VERSION)
+        tx.pragma_update(None, "user_version", 5)
             .map_err(|e| format!("Gagal memperbarui user_version ke 5: {}", e))?;
 
         tx.commit()
             .map_err(|e| format!("Gagal commit migrasi v5: {}", e))?;
+
+        Ok(())
+    }
+
+    fn migrate_to_v6(&mut self) -> Result<(), String> {
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("Gagal memulai transaksi migrasi v6: {}", e))?;
+
+        tx.execute(
+            "CREATE TABLE IF NOT EXISTS saving_goals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                target_amount INTEGER NOT NULL,
+                current_amount INTEGER NOT NULL DEFAULT 0,
+                target_date TEXT NOT NULL DEFAULT '',
+                is_completed INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )",
+            [],
+        )
+        .map_err(|e| format!("Gagal membuat tabel saving_goals: {}", e))?;
+
+        tx.execute(
+            "CREATE TABLE IF NOT EXISTS goal_deposits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                goal_id INTEGER NOT NULL,
+                amount INTEGER NOT NULL,
+                note TEXT NOT NULL DEFAULT '',
+                date TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(goal_id) REFERENCES saving_goals(id) ON DELETE CASCADE
+            )",
+            [],
+        )
+        .map_err(|e| format!("Gagal membuat tabel goal_deposits: {}", e))?;
+
+        tx.pragma_update(None, "user_version", CURRENT_DB_VERSION)
+            .map_err(|e| format!("Gagal memperbarui user_version ke 6: {}", e))?;
+
+        tx.commit()
+            .map_err(|e| format!("Gagal commit migrasi v6: {}", e))?;
 
         Ok(())
     }
@@ -921,6 +969,199 @@ impl ArtosDb {
             list.push(r.map_err(|e| format!("Gagal parsing category_budget: {}", e))?);
         }
         Ok(list)
+    }
+
+    // ==================== SAVING GOALS ====================
+
+    pub fn create_saving_goal(
+        &self,
+        name: &str,
+        target_amount: i64,
+        target_date: &str,
+    ) -> Result<SavingGoal, String> {
+        let clean_name = name.trim();
+        if clean_name.is_empty() {
+            return Err("Nama target tabungan wajib diisi".to_string());
+        }
+        if target_amount <= 0 {
+            return Err("Target nominal harus lebih dari 0".to_string());
+        }
+        let norm_date = if target_date.trim().is_empty() {
+            String::new()
+        } else {
+            normalize_date(target_date)?
+        };
+        let now = now_iso_utc();
+
+        self.conn
+            .execute(
+                "INSERT INTO saving_goals (name, target_amount, current_amount, target_date, is_completed, created_at, updated_at)
+                 VALUES (?1, ?2, 0, ?3, 0, ?4, ?5)",
+                params![clean_name, target_amount, norm_date, now, now],
+            )
+            .map_err(|e| format!("Gagal membuat target tabungan: {}", e))?;
+
+        let id = self.conn.last_insert_rowid();
+        self.get_saving_goals()?
+            .into_iter()
+            .find(|g| g.id == id)
+            .ok_or_else(|| "Gagal membaca target tabungan setelah dibuat".to_string())
+    }
+
+    pub fn get_saving_goals(&self) -> Result<Vec<SavingGoal>, String> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT id, name, target_amount, current_amount, target_date, is_completed, created_at, updated_at
+                 FROM saving_goals
+                 ORDER BY is_completed ASC, id DESC",
+            )
+            .map_err(|e| format!("Gagal menyiapkan query saving_goals: {}", e))?;
+
+        let rows = stmt
+            .query_map([], |row| {
+                let target_amount: i64 = row.get(2)?;
+                let current_amount: i64 = row.get(3)?;
+                let remaining_amount = (target_amount - current_amount).max(0);
+                let progress_percent = if target_amount > 0 {
+                    (((current_amount as f64 / target_amount as f64) * 100.0).round() as i32)
+                        .clamp(0, 100)
+                } else {
+                    0
+                };
+                let is_completed_flag: i32 = row.get(5)?;
+                Ok(SavingGoal {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    target_amount,
+                    current_amount,
+                    remaining_amount,
+                    progress_percent,
+                    target_date: row.get(4)?,
+                    is_completed: is_completed_flag != 0 || current_amount >= target_amount,
+                    created_at: row.get(6)?,
+                    updated_at: row.get(7)?,
+                })
+            })
+            .map_err(|e| format!("Gagal membaca saving_goals: {}", e))?;
+
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(r.map_err(|e| format!("Gagal parsing saving_goal: {}", e))?);
+        }
+        Ok(list)
+    }
+
+    pub fn deposit_to_goal(
+        &mut self,
+        goal_id: i64,
+        amount: i64,
+        note: &str,
+        date: &str,
+    ) -> Result<SavingGoal, String> {
+        if goal_id <= 0 {
+            return Err("ID target tabungan tidak valid".to_string());
+        }
+        if amount <= 0 {
+            return Err("Nominal setoran harus lebih dari 0".to_string());
+        }
+        let norm_date = normalize_date(date)?;
+        let now = now_iso_utc();
+        let clean_note = note.trim();
+
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("Gagal memulai transaksi setoran goal: {}", e))?;
+
+        let goal_row: Option<(i64, i64)> = tx
+            .query_row(
+                "SELECT target_amount, current_amount FROM saving_goals WHERE id = ?1",
+                params![goal_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| format!("Gagal membaca target tabungan: {}", e))?;
+
+        let (target_amount, current_amount) =
+            goal_row.ok_or_else(|| "Target tabungan tidak ditemukan".to_string())?;
+
+        let new_amount = current_amount + amount;
+        let is_completed = if new_amount >= target_amount { 1 } else { 0 };
+
+        tx.execute(
+            "INSERT INTO goal_deposits (goal_id, amount, note, date, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![goal_id, amount, clean_note, norm_date, now],
+        )
+        .map_err(|e| format!("Gagal menyimpan riwayat setoran: {}", e))?;
+
+        tx.execute(
+            "UPDATE saving_goals
+             SET current_amount = ?1, is_completed = ?2, updated_at = ?3
+             WHERE id = ?4",
+            params![new_amount, is_completed, now, goal_id],
+        )
+        .map_err(|e| format!("Gagal memperbarui progress target tabungan: {}", e))?;
+
+        tx.commit()
+            .map_err(|e| format!("Gagal commit setoran target tabungan: {}", e))?;
+
+        self.get_saving_goals()?
+            .into_iter()
+            .find(|g| g.id == goal_id)
+            .ok_or_else(|| "Gagal membaca target tabungan setelah setor".to_string())
+    }
+
+    pub fn get_goal_deposits(&self, goal_id: i64) -> Result<Vec<GoalDeposit>, String> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT id, goal_id, amount, note, date, created_at
+                 FROM goal_deposits
+                 WHERE goal_id = ?1
+                 ORDER BY date DESC, id DESC",
+            )
+            .map_err(|e| format!("Gagal menyiapkan query goal_deposits: {}", e))?;
+
+        let rows = stmt
+            .query_map(params![goal_id], |row| {
+                Ok(GoalDeposit {
+                    id: row.get(0)?,
+                    goal_id: row.get(1)?,
+                    amount: row.get(2)?,
+                    note: row.get(3)?,
+                    date: row.get(4)?,
+                    created_at: row.get(5)?,
+                })
+            })
+            .map_err(|e| format!("Gagal membaca goal_deposits: {}", e))?;
+
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(r.map_err(|e| format!("Gagal parsing goal_deposit: {}", e))?);
+        }
+        Ok(list)
+    }
+
+    pub fn delete_saving_goal(&mut self, goal_id: i64) -> Result<bool, String> {
+        if goal_id <= 0 {
+            return Err("ID target tabungan tidak valid".to_string());
+        }
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("Gagal memulai transaksi hapus goal: {}", e))?;
+
+        tx.execute("DELETE FROM goal_deposits WHERE goal_id = ?1", params![goal_id])
+            .map_err(|e| format!("Gagal menghapus riwayat setoran: {}", e))?;
+        let affected = tx
+            .execute("DELETE FROM saving_goals WHERE id = ?1", params![goal_id])
+            .map_err(|e| format!("Gagal menghapus target tabungan: {}", e))?;
+
+        tx.commit()
+            .map_err(|e| format!("Gagal commit hapus target tabungan: {}", e))?;
+        Ok(affected > 0)
     }
 
     // ==================== AUTH & SESSION ====================

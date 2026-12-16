@@ -155,6 +155,53 @@ public final class ArtosModels {
         }
     }
 
+    public static final class SavingGoal {
+        public final long id;
+        public final String name;
+        public final long targetAmount;
+        public final long currentAmount;
+        public final long remainingAmount;
+        public final int progressPercent;
+        public final String targetDate;
+        public final boolean isCompleted;
+
+        public SavingGoal(
+                long id,
+                String name,
+                long targetAmount,
+                long currentAmount,
+                long remainingAmount,
+                int progressPercent,
+                String targetDate,
+                boolean isCompleted
+        ) {
+            this.id = id;
+            this.name = name;
+            this.targetAmount = targetAmount;
+            this.currentAmount = currentAmount;
+            this.remainingAmount = remainingAmount;
+            this.progressPercent = progressPercent;
+            this.targetDate = targetDate;
+            this.isCompleted = isCompleted;
+        }
+    }
+
+    public static final class GoalDeposit {
+        public final long id;
+        public final long goalId;
+        public final long amount;
+        public final String note;
+        public final String date;
+
+        public GoalDeposit(long id, long goalId, long amount, String note, String date) {
+            this.id = id;
+            this.goalId = goalId;
+            this.amount = amount;
+            this.note = note;
+            this.date = date;
+        }
+    }
+
     public static final class CategorySummary {
         public final String category;
         public final long total;

@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.java.kalkulatorkeuangan.core.BudgetRepository
+import com.java.kalkulatorkeuangan.core.SavingGoalRepository
 import com.java.kalkulatorkeuangan.core.TransactionRepository
 import com.java.kalkulatorkeuangan.core.WalletRepository
 import com.java.kalkulatorkeuangan.ui.home.HomeScreen
@@ -27,6 +28,7 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var transactionRepository: TransactionRepository
     private lateinit var budgetRepository: BudgetRepository
     private lateinit var walletRepository: WalletRepository
+    private lateinit var savingGoalRepository: SavingGoalRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +46,7 @@ class HomeActivity : AppCompatActivity() {
         transactionRepository = TransactionRepository(this)
         budgetRepository = BudgetRepository(this)
         walletRepository = WalletRepository(this)
+        savingGoalRepository = SavingGoalRepository(this)
 
         setContent {
             ArtosTheme {
@@ -70,6 +73,9 @@ class HomeActivity : AppCompatActivity() {
                     onOpenWallets = {
                         startActivity(Intent(applicationContext, WalletActivity::class.java))
                     },
+                    onOpenGoals = {
+                        startActivity(Intent(applicationContext, SavingGoalActivity::class.java))
+                    },
                     onAddTransaction = {
                         startActivity(Intent(applicationContext, TambahTransaksiActivity::class.java))
                     },
@@ -95,13 +101,15 @@ class HomeActivity : AppCompatActivity() {
         budgetRepository.getBudgetSummary(currentMonth, currentYear)
         val summary = transactionRepository.getDashboardSummary(currentMonth, currentYear)
         val wallets = walletRepository.getWalletOverview().wallets
+        val goals = savingGoalRepository.getSavingGoals()
 
         return HomeUiState(
             username = session.username,
             monthYearLabel = DateUtils.formatIndonesianMonthYear(currentDate),
             fullDateLabel = DateUtils.formatFullDate(currentDate),
             summary = summary,
-            wallets = wallets
+            wallets = wallets,
+            goals = goals
         )
     }
 

@@ -63,7 +63,8 @@ data class HomeUiState(
     val monthYearLabel: String,
     val fullDateLabel: String,
     val summary: ArtosModels.DashboardSummary,
-    val wallets: List<ArtosModels.Wallet>
+    val wallets: List<ArtosModels.Wallet>,
+    val goals: List<ArtosModels.SavingGoal>
 )
 
 @Composable
@@ -73,6 +74,7 @@ fun HomeScreen(
     onNavigateBudget: () -> Unit,
     onNavigateRiwayat: () -> Unit,
     onOpenWallets: () -> Unit,
+    onOpenGoals: () -> Unit,
     onAddTransaction: () -> Unit,
     onConfirmLogout: () -> Unit
 ) {
@@ -117,6 +119,13 @@ fun HomeScreen(
                 WalletQuickStrip(
                     wallets = uiState.wallets,
                     onManageClick = onOpenWallets
+                )
+            }
+
+            item {
+                SavingGoalsQuickCard(
+                    goals = uiState.goals,
+                    onOpenGoals = onOpenGoals
                 )
             }
 
@@ -603,6 +612,55 @@ private fun WalletQuickStrip(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SavingGoalsQuickCard(
+    goals: List<ArtosModels.SavingGoal>,
+    onOpenGoals: () -> Unit
+) {
+    val totalSaved = goals.sumOf { it.currentAmount }
+    val completed = goals.count { it.isCompleted }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(ArtosColors.CardSurface)
+            .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpenGoals)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Target Tabungan",
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                color = ArtosColors.TextPrimary
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = if (goals.isEmpty()) {
+                    "Buat target tabungan pertamamu"
+                } else {
+                    "${goals.size} target ($completed tercapai) · ${CurrencyUtils.formatRupiah(totalSaved)}"
+                },
+                fontFamily = PlusJakartaSans,
+                fontSize = 12.sp,
+                color = ArtosColors.TextMuted
+            )
+        }
+        Text(
+            text = "Lihat →",
+            fontFamily = PlusJakartaSans,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            color = ArtosColors.PrimaryGreen
+        )
     }
 }
 
