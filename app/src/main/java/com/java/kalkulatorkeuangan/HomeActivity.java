@@ -1,39 +1,40 @@
 package com.java.kalkulatorkeuangan;
 
+import android.animation.ObjectAnimator;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Bundle;
-
-import androidx.appcompat.app.AppCompatActivity;
-
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.database.Cursor;
-import android.graphics.Color;
 
-import android.animation.ObjectAnimator;
-import android.view.animation.DecelerateInterpolator;
 import androidx.appcompat.app.AlertDialog;
-import android.widget.Button;
+import androidx.appcompat.app.AppCompatActivity;
 
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
+import com.java.kalkulatorkeuangan.core.ArtosModels;
+import com.java.kalkulatorkeuangan.core.BudgetRepository;
+import com.java.kalkulatorkeuangan.core.TransactionRepository;
+import com.java.kalkulatorkeuangan.utils.CategoryUtils;
+import com.java.kalkulatorkeuangan.utils.CurrencyUtils;
+import com.java.kalkulatorkeuangan.utils.DateUtils;
+
 import java.util.Calendar;
-import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
-
 
 public class HomeActivity extends AppCompatActivity {
+
+    private SessionManager session;
+    private TransactionRepository transactionRepository;
+    private BudgetRepository budgetRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        SessionManager session = new SessionManager(this);
-
+        session = new SessionManager(this);
         if (!session.isLoggedIn()) {
             Intent intent = new Intent(this, MainActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -41,6 +42,9 @@ public class HomeActivity extends AppCompatActivity {
             finish();
             return;
         }
+
+        transactionRepository = new TransactionRepository(this);
+        budgetRepository = new BudgetRepository(this);
 
         setContentView(R.layout.activity_home);
 
@@ -55,25 +59,18 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private void setupLogout() {
-
         ImageView btnLogout = findViewById(R.id.btnLogout);
-
         btnLogout.setOnClickListener(v ->
-
                 new AlertDialog.Builder(HomeActivity.this)
                         .setTitle("Logout")
                         .setMessage("Apakah Anda yakin ingin logout?")
                         .setPositiveButton("Logout", (dialog, which) -> {
-
-                            SessionManager session = new SessionManager(HomeActivity.this);
                             session.logout();
 
                             Intent intent = new Intent(HomeActivity.this, MainActivity.class);
                             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-
                             startActivity(intent);
                             finish();
-
                         })
                         .setNegativeButton("Batal", null)
                         .show()
@@ -83,7 +80,9 @@ public class HomeActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        updateDashboardData();
+        if (transactionRepository != null) {
+            updateDashboardData();
+        }
     }
 
     private void setupCustomBottomNavigation() {
@@ -111,17 +110,20 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private void updateDashboardData() {
-        // --- BAGIAN 0: MENAMPILKAN NAMA USER DINAMIS ---
         TextView tvNamaUser = findViewById(R.id.tvNamaUser);
-
-        SessionManager session = new SessionManager(this);
-        String namaAktif = session.getUsername();
-
         if (tvNamaUser != null) {
-            tvNamaUser.setText("👋 Hai, " + namaAktif + "!");
+            tvNamaUser.setText("👋 Hai, " + session.getUsername() + "!");
         }
 
-        // --- BAGIAN 1: KARTU TOTAL DUIT (SALDO) ---
+        Calendar currentDate = Calendar.getInstance();
+        int currentMonth = currentDate.get(Calendar.MONTH) + 1;
+        int currentYear = currentDate.get(Calendar.YEAR);
+
+        // Ensure legacy budget preferences are migrated before dashboard summary reads budgets
+        budgetRepository.getBudgetSummary(currentMonth, currentYear);
+        ArtosModels.DashboardSummary summary =
+                transactionRepository.getDashboardSummary(currentMonth, currentYear);
+
         TextView tvSaldo = findViewById(R.id.tvSaldo);
         TextView tvPemasukan = findViewById(R.id.tvPemasukan);
         TextView tvPengeluaran = findViewById(R.id.tvPengeluaran);
@@ -129,106 +131,51 @@ public class HomeActivity extends AppCompatActivity {
         TextView tvStatusSaldoBulanIni = findViewById(R.id.tvStatusSaldoBulanIni);
         TextView tvSaldoBulanIni = findViewById(R.id.tvSaldoBulanIni);
 
-        DatabaseHelper dbHelper = new DatabaseHelper(this);
+        tvSaldo.setText(CurrencyUtils.formatRupiah(summary.totalBalance));
+        tvPemasukan.setText(CurrencyUtils.formatRupiah(summary.monthlyIncome));
+        tvPengeluaran.setText(CurrencyUtils.formatRupiah(summary.monthlyExpense));
+        tvBulanSaldoBulanIni.setText(DateUtils.formatIndonesianMonthYear(currentDate));
+        tvSaldoBulanIni.setText(CurrencyUtils.formatSignedRupiah(summary.monthlyBalance));
+        bindMonthlyStatus(tvStatusSaldoBulanIni, summary.monthlyBalance);
 
-        double totalPemasukan = dbHelper.getTotalPemasukan();
-        double totalPengeluaran = dbHelper.getTotalPengeluaran();
-        double saldo = totalPemasukan - totalPengeluaran;
-
-        Calendar currentDate = Calendar.getInstance();
-        int currentMonth = currentDate.get(Calendar.MONTH) + 1;
-        int currentYear = currentDate.get(Calendar.YEAR);
-        double[] monthlyTotals = calculateCurrentMonthTotals(dbHelper, currentMonth, currentYear);
-        double monthlyPemasukan = monthlyTotals[0];
-        double monthlyPengeluaran = monthlyTotals[1];
-        double monthlySaldo = monthlyPemasukan - monthlyPengeluaran;
-
-        tvSaldo.setText(formatRupiah(saldo));
-        tvPemasukan.setText(formatRupiah(monthlyPemasukan));
-        tvPengeluaran.setText(formatRupiah(monthlyPengeluaran));
-        tvBulanSaldoBulanIni.setText(formatIndonesianMonthYear(currentDate));
-        tvSaldoBulanIni.setText(formatSignedRupiah(monthlySaldo));
-        bindMonthlyStatus(tvStatusSaldoBulanIni, monthlySaldo);
-
-        // --- BAGIAN 2: TRANSAKSI TERAKHIR (TANGGAL DINAMIS) ---
         TextView tvTanggalTerakhir = findViewById(R.id.tvTanggalTerakhir);
         if (tvTanggalTerakhir != null) {
-            tvTanggalTerakhir.setText(formatFullDate(currentDate));
+            tvTanggalTerakhir.setText(DateUtils.formatFullDate(currentDate));
         }
 
-        updateRecentTransactions(dbHelper);
+        updateRecentTransactions(summary.recentTransactions);
 
-        // --- BAGIAN 3: ANALISIS KEUANGAN BULAN INI (BUDGET) ---
         TextView tvBudgetBulanan = findViewById(R.id.tvBudgetBulanan);
         ProgressBar pbBudget = findViewById(R.id.pbBudget);
         TextView tvPersenBudget = findViewById(R.id.tvPersenBudget);
         TextView tvTerpakai = findViewById(R.id.tvTerpakai);
         TextView tvSisaBudget = findViewById(R.id.tvSisaBudget);
 
-        SharedPreferences prefs = getSharedPreferences("BudgetPrefs", MODE_PRIVATE);
-        double targetBudget = prefs.getFloat("budget", 5000000);
-
-        double sisaBudget = targetBudget - monthlyPengeluaran;
-        int persenTerpakai = 0;
-
-        if (targetBudget > 0) {
-            persenTerpakai = (int) ((monthlyPengeluaran / targetBudget) * 100);
-        }
-
-        if (persenTerpakai > 100) {
-            persenTerpakai = 100;
-        }
-
         tvBudgetBulanan.setText("Budget");
-        tvTerpakai.setText("- " + formatRupiah(monthlyPengeluaran));
+        tvTerpakai.setText("- " + CurrencyUtils.formatRupiah(summary.monthlyExpense));
         tvTerpakai.setTextColor(Color.parseColor("#B3261E"));
-        tvPersenBudget.setText(persenTerpakai + "% digunakan");
+        tvPersenBudget.setText(summary.budgetPercentCapped + "% digunakan");
         tvPersenBudget.setVisibility(View.GONE);
 
-        ObjectAnimator animation = ObjectAnimator.ofInt(pbBudget, "progress", 0, persenTerpakai);
+        ObjectAnimator animation =
+                ObjectAnimator.ofInt(pbBudget, "progress", 0, summary.budgetPercentCapped);
         animation.setDuration(1200);
         animation.setInterpolator(new DecelerateInterpolator());
         animation.start();
 
-        if (sisaBudget < 0) {
-            tvSisaBudget.setText("Sisa " + formatRupiah(sisaBudget));
+        if (summary.budgetRemaining < 0) {
+            tvSisaBudget.setText("Sisa " + CurrencyUtils.formatRupiah(summary.budgetRemaining));
             tvSisaBudget.setTextColor(Color.parseColor("#B3261E"));
-            pbBudget.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.RED));
+            pbBudget.setProgressTintList(ColorStateList.valueOf(Color.RED));
         } else {
-            tvSisaBudget.setText("Sisa " + formatRupiah(sisaBudget));
+            tvSisaBudget.setText("Sisa " + CurrencyUtils.formatRupiah(summary.budgetRemaining));
             tvSisaBudget.setTextColor(Color.parseColor("#666666"));
-            pbBudget.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#FFA43C")));
+            pbBudget.setProgressTintList(ColorStateList.valueOf(Color.parseColor("#FFA43C")));
         }
-        pbBudget.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#D9D9D9")));
+        pbBudget.setProgressBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#D9D9D9")));
     }
 
-    private String formatRupiah(double amount) {
-        String formattedAmount = String.format(Locale.US, "%,.0f", Math.abs(amount)).replace(",", ".");
-        String prefix = amount < 0 ? "- Rp " : "Rp ";
-        return prefix + formattedAmount;
-    }
-
-    private String formatSignedRupiah(double amount) {
-        String formattedAmount = String.format(Locale.US, "%,.0f", Math.abs(amount)).replace(",", ".");
-        String prefix = amount < 0 ? "- Rp " : "+ Rp ";
-        return prefix + formattedAmount;
-    }
-
-    private String formatIndonesianMonthYear(Calendar date) {
-        String[] monthNames = {
-                "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-                "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-        };
-
-        return monthNames[date.get(Calendar.MONTH)] + " " + date.get(Calendar.YEAR);
-    }
-
-    private String formatFullDate(Calendar calendar) {
-        SimpleDateFormat sdf = new SimpleDateFormat("EEEE, d MMMM yyyy", new Locale("id", "ID"));
-        return sdf.format(calendar.getTime()).toUpperCase();
-    }
-
-    private void bindMonthlyStatus(TextView statusView, double monthlySaldo) {
+    private void bindMonthlyStatus(TextView statusView, long monthlySaldo) {
         if (monthlySaldo < 0) {
             statusView.setText("Negatif");
             statusView.setTextColor(Color.parseColor("#B3261E"));
@@ -240,65 +187,7 @@ public class HomeActivity extends AppCompatActivity {
         }
     }
 
-    private double[] calculateCurrentMonthTotals(DatabaseHelper dbHelper, int currentMonth, int currentYear) {
-        double[] totals = new double[2];
-        Cursor cursor = dbHelper.getAllTransactions();
-
-        try {
-            int typeIndex = cursor.getColumnIndex("type");
-            int amountIndex = cursor.getColumnIndex("amount");
-            int dateIndex = cursor.getColumnIndex("date");
-
-            if (typeIndex == -1 || amountIndex == -1 || dateIndex == -1) {
-                return totals;
-            }
-
-            while (cursor.moveToNext()) {
-                if (cursor.isNull(amountIndex)) {
-                    continue;
-                }
-
-                String date = getCursorString(cursor, dateIndex);
-                if (!isCurrentMonthDate(date, currentMonth, currentYear)) {
-                    continue;
-                }
-
-                String type = getCursorString(cursor, typeIndex);
-                double amount = cursor.getDouble(amountIndex);
-
-                if ("Pemasukan".equalsIgnoreCase(type)) {
-                    totals[0] += amount;
-                } else if ("Pengeluaran".equalsIgnoreCase(type)) {
-                    totals[1] += amount;
-                }
-            }
-        } finally {
-            cursor.close();
-        }
-
-        return totals;
-    }
-
-    private boolean isCurrentMonthDate(String date, int currentMonth, int currentYear) {
-        if (date == null || date.isEmpty()) {
-            return false;
-        }
-
-        String[] parts = date.split("/");
-        if (parts.length != 3) {
-            return false;
-        }
-
-        try {
-            int month = Integer.parseInt(parts[1].trim());
-            int year = Integer.parseInt(parts[2].trim());
-            return month == currentMonth && year == currentYear;
-        } catch (NumberFormatException exception) {
-            return false;
-        }
-    }
-
-    private void updateRecentTransactions(DatabaseHelper dbHelper) {
+    private void updateRecentTransactions(List<Transaction> recentItems) {
         View[] rows = {
                 findViewById(R.id.rowTransaksi1),
                 findViewById(R.id.rowTransaksi2),
@@ -344,20 +233,23 @@ public class HomeActivity extends AppCompatActivity {
         }
         emptyText.setVisibility(View.VISIBLE);
 
-        List<RecentTransactionItem> recentItems = getSortedRecentTransactionItems(dbHelper);
         int index = 0;
-
-        for (RecentTransactionItem item : recentItems) {
+        for (Transaction item : recentItems) {
             if (index >= rows.length) {
                 break;
             }
 
+            boolean isIncome = CategoryUtils.TYPE_PEMASUKAN.equalsIgnoreCase(item.getType());
             rows[index].setVisibility(View.VISIBLE);
-            icons[index].setImageResource(getTransactionIconRes(item.category, item.type));
-            titles[index].setText(getTransactionTitle(item.note, item.category));
-            categories[index].setText(getTransactionSubtitle(item.category, item.type));
-            amounts[index].setText(formatTransactionAmount(item.type, item.amount));
-            amounts[index].setTextColor(getTransactionAmountColor(item.type));
+            icons[index].setImageResource(
+                    CategoryUtils.getTransactionIconRes(item.getCategory(), item.getType())
+            );
+            titles[index].setText(getTransactionTitle(item.getNote(), item.getCategory()));
+            categories[index].setText(getTransactionSubtitle(item.getCategory(), item.getType()));
+            amounts[index].setText(
+                    CurrencyUtils.formatSignedTransaction(item.getAmount(), isIncome)
+            );
+            amounts[index].setTextColor(isIncome ? Color.parseColor("#306D29") : Color.parseColor("#B3261E"));
 
             index++;
         }
@@ -371,196 +263,23 @@ public class HomeActivity extends AppCompatActivity {
         }
     }
 
-    private List<RecentTransactionItem> getSortedRecentTransactionItems(DatabaseHelper dbHelper) {
-        List<RecentTransactionItem> items = new ArrayList<>();
-        Cursor cursor = dbHelper.getAllTransactions();
-
-        try {
-            int idIndex = cursor.getColumnIndex("id");
-            int typeIndex = cursor.getColumnIndex("type");
-            int amountIndex = cursor.getColumnIndex("amount");
-            int categoryIndex = cursor.getColumnIndex("category");
-            int noteIndex = cursor.getColumnIndex("note");
-            int dateIndex = cursor.getColumnIndex("date");
-
-            if (idIndex == -1 || typeIndex == -1 || amountIndex == -1
-                    || categoryIndex == -1 || noteIndex == -1 || dateIndex == -1) {
-                return items;
-            }
-
-            while (cursor.moveToNext()) {
-                RecentTransactionItem item = new RecentTransactionItem();
-                item.id = cursor.getLong(idIndex);
-                item.type = getCursorString(cursor, typeIndex);
-                item.amount = cursor.isNull(amountIndex) ? 0 : cursor.getDouble(amountIndex);
-                item.category = getCursorString(cursor, categoryIndex);
-                item.note = getCursorString(cursor, noteIndex);
-                item.date = getCursorString(cursor, dateIndex);
-                parseRecentTransactionDate(item);
-                items.add(item);
-            }
-        } finally {
-            cursor.close();
-        }
-
-        sortRecentTransactionItems(items);
-        return items;
-    }
-
-    private void parseRecentTransactionDate(RecentTransactionItem item) {
-        item.validDate = false;
-
-        if (item.date == null || item.date.trim().isEmpty()) {
-            return;
-        }
-
-        String[] parts = item.date.trim().split("/");
-        if (parts.length != 3) {
-            return;
-        }
-
-        try {
-            int day = Integer.parseInt(parts[0].trim());
-            int month = Integer.parseInt(parts[1].trim());
-            int year = Integer.parseInt(parts[2].trim());
-
-            if (day < 1 || month < 1 || month > 12 || year < 1) {
-                return;
-            }
-
-            Calendar parsedDate = Calendar.getInstance();
-            parsedDate.setLenient(false);
-            parsedDate.clear();
-            parsedDate.set(year, month - 1, day);
-            parsedDate.getTime();
-
-            item.day = day;
-            item.month = month;
-            item.year = year;
-            item.validDate = true;
-        } catch (IllegalArgumentException exception) {
-            item.validDate = false;
-        }
-    }
-
-    private void sortRecentTransactionItems(List<RecentTransactionItem> items) {
-        Collections.sort(items, (first, second) -> {
-            if (first.validDate != second.validDate) {
-                return first.validDate ? -1 : 1;
-            }
-
-            if (first.validDate) {
-                if (first.year != second.year) {
-                    return second.year - first.year;
-                }
-                if (first.month != second.month) {
-                    return second.month - first.month;
-                }
-                if (first.day != second.day) {
-                    return second.day - first.day;
-                }
-            }
-
-            if (first.id == second.id) {
-                return 0;
-            }
-            return first.id < second.id ? 1 : -1;
-        });
-    }
-
-    private static class RecentTransactionItem {
-        long id;
-        String type;
-        double amount;
-        String category;
-        String note;
-        String date;
-        int year;
-        int month;
-        int day;
-        boolean validDate;
-    }
-
-    private String getCursorString(Cursor cursor, int columnIndex) {
-        if (cursor.isNull(columnIndex)) {
-            return "";
-        }
-        return cursor.getString(columnIndex).trim();
-    }
-
     private String getTransactionTitle(String note, String category) {
-        if (!note.isEmpty()) {
-            return note;
+        if (note != null && !note.trim().isEmpty()) {
+            return note.trim();
         }
-        if (!category.isEmpty()) {
-            return category;
+        if (category != null && !category.trim().isEmpty()) {
+            return category.trim();
         }
         return "Transaksi";
     }
 
     private String getTransactionSubtitle(String category, String type) {
-        if (!category.isEmpty()) {
-            return category;
+        if (category != null && !category.trim().isEmpty()) {
+            return category.trim();
         }
-        if (!type.isEmpty()) {
-            return type;
+        if (type != null && !type.trim().isEmpty()) {
+            return type.trim();
         }
         return "Transaksi";
-    }
-
-    private String formatTransactionAmount(String type, double amount) {
-        String formattedAmount = String.format(Locale.US, "%,.0f", amount).replace(",", ".");
-
-        if ("Pemasukan".equalsIgnoreCase(type)) {
-            return "+ Rp " + formattedAmount;
-        } else if ("Pengeluaran".equalsIgnoreCase(type)) {
-            return "- Rp " + formattedAmount;
-        }
-
-        return "Rp " + formattedAmount;
-    }
-
-    private int getTransactionAmountColor(String type) {
-        if ("Pemasukan".equalsIgnoreCase(type)) {
-            return Color.parseColor("#306D29");
-        } else if ("Pengeluaran".equalsIgnoreCase(type)) {
-            return Color.parseColor("#B3261E");
-        }
-
-        return Color.parseColor("#262A24");
-    }
-
-    private int getTransactionIconRes(String category, String type) {
-        if ("Pemasukan".equalsIgnoreCase(type)) {
-            return R.drawable.ic_category_income_active;
-        }
-
-        String normalizedCategory = category.toLowerCase(Locale.ROOT);
-
-        if (normalizedCategory.contains("makan") || normalizedCategory.contains("food")) {
-            return R.drawable.ic_category_food_active;
-        } else if (normalizedCategory.contains("edukasi") || normalizedCategory.contains("pendidikan")) {
-            return R.drawable.ic_category_education_active;
-        } else if (normalizedCategory.contains("tagihan") || normalizedCategory.contains("bill")) {
-            return R.drawable.ic_category_bill_active;
-        } else if (normalizedCategory.contains("hiburan")) {
-            return R.drawable.ic_category_entertainment_active;
-        } else if (normalizedCategory.contains("kesehatan")) {
-            return R.drawable.ic_category_health_active;
-        } else if (normalizedCategory.contains("rumah") || normalizedCategory.contains("sewa kos")) {
-            return R.drawable.ic_category_house_active;
-        } else if (normalizedCategory.contains("tabungan")) {
-            return R.drawable.ic_category_savings_active;
-        } else if (normalizedCategory.contains("belanja")) {
-            return R.drawable.ic_category_shopping_active;
-        } else if (normalizedCategory.contains("snack") || normalizedCategory.contains("camilan")) {
-            return R.drawable.ic_category_snack_active;
-        } else if (normalizedCategory.contains("lain")) {
-            return R.drawable.ic_category_other_active;
-        } else if ("Pengeluaran".equalsIgnoreCase(type)) {
-            return R.drawable.ic_expenditure_active;
-        }
-
-        return R.drawable.ic_category_bill_active;
     }
 }

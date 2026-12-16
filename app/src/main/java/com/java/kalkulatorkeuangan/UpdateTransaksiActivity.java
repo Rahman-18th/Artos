@@ -1,8 +1,7 @@
 package com.java.kalkulatorkeuangan;
 
-import android.app.DatePickerDialog;
 import android.app.AlertDialog;
-import android.database.Cursor;
+import android.app.DatePickerDialog;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.text.Editable;
@@ -18,26 +17,22 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import com.java.kalkulatorkeuangan.core.TransactionRepository;
+import com.java.kalkulatorkeuangan.utils.CategoryUtils;
+import com.java.kalkulatorkeuangan.utils.CurrencyUtils;
+import com.java.kalkulatorkeuangan.utils.DateUtils;
+
 import java.util.Calendar;
-import java.util.Date;
-import java.util.Locale;
 
 public class UpdateTransaksiActivity extends AppCompatActivity {
     public static final String EXTRA_TRANSACTION_ID = "transaction_id";
-
-    private static final String TYPE_PENGELUARAN = "Pengeluaran";
-    private static final String TYPE_PEMASUKAN = "Pemasukan";
-    private static final String CATEGORY_PEMASUKAN = "Pemasukan";
-    private static final String CATEGORY_MAKANAN = "Makanan";
-    private static final String CATEGORY_LAINNYA = "Lainnya";
     private static final int CATEGORY_INACTIVE_COLOR = 0xFF555C50;
 
+    private TransactionRepository transactionRepository;
     private int transactionId = -1;
     private String originalType = "";
     private String selectedDbDate = "";
-    private String selectedCategory = CATEGORY_MAKANAN;
+    private String selectedCategory = CategoryUtils.CATEGORY_MAKANAN;
     private int selectedYear;
     private int selectedMonth;
     private int selectedDay;
@@ -54,6 +49,8 @@ public class UpdateTransaksiActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_update_transaksi);
+
+        transactionRepository = new TransactionRepository(this);
 
         transactionId = getIntent().getIntExtra(EXTRA_TRANSACTION_ID, -1);
         if (transactionId <= 0) {
@@ -90,8 +87,8 @@ public class UpdateTransaksiActivity extends AppCompatActivity {
                     return;
                 }
 
-                String cleanedValue = cleanNominalInput(editable.toString());
-                String formattedValue = formatNominalInput(cleanedValue);
+                String cleanedValue = CurrencyUtils.cleanNominalInput(editable.toString());
+                String formattedValue = CurrencyUtils.formatNominalInput(cleanedValue);
 
                 isFormattingNominal = true;
                 etNominal.setText(formattedValue);
@@ -110,14 +107,12 @@ public class UpdateTransaksiActivity extends AppCompatActivity {
                     selectedMonth,
                     selectedDay
             );
-
             datePickerDialog.show();
         };
         tvTanggal.setOnClickListener(dateClickListener);
         ((View) tvTanggal.getParent()).setOnClickListener(dateClickListener);
 
         btnHapus.setOnClickListener(v -> showDeleteConfirmationDialog());
-
         btnSimpan.setOnClickListener(v -> saveTransactionChanges());
     }
 
@@ -162,10 +157,10 @@ public class UpdateTransaksiActivity extends AppCompatActivity {
 
     private void setupCategorySelector() {
         categoryOptions = new CategoryOption[] {
-                new CategoryOption(CATEGORY_PEMASUKAN, R.id.catPemasukan, R.id.ivCatPemasukan,
+                new CategoryOption(CategoryUtils.CATEGORY_PEMASUKAN, R.id.catPemasukan, R.id.ivCatPemasukan,
                         R.id.tvCatPemasukan, R.drawable.ic_category_income_active,
                         R.drawable.ic_category_income_inactive, 0xFF306D29),
-                new CategoryOption(CATEGORY_MAKANAN, R.id.catMakanan, R.id.ivCatMakanan,
+                new CategoryOption(CategoryUtils.CATEGORY_MAKANAN, R.id.catMakanan, R.id.ivCatMakanan,
                         R.id.tvCatMakanan, R.drawable.ic_category_food_active,
                         R.drawable.ic_category_food_inactive, 0xFF8A4600),
                 new CategoryOption("Camilan", R.id.catCamilan, R.id.ivCatCamilan,
@@ -221,133 +216,88 @@ public class UpdateTransaksiActivity extends AppCompatActivity {
     }
 
     private void loadTransactionData() {
-        DatabaseHelper dbHelper = new DatabaseHelper(this);
-        Cursor cursor = dbHelper.getTransactionById(transactionId);
-
-        try {
-            if (cursor == null || !cursor.moveToFirst()) {
-                Toast.makeText(this, "Transaksi tidak ditemukan", Toast.LENGTH_SHORT).show();
-                finish();
-                return;
-            }
-
-            String type = cursor.getString(1);
-            double amount = cursor.getDouble(2);
-            String category = cursor.getString(3);
-            String note = cursor.getString(4);
-            String date = cursor.getString(5);
-
-            originalType = safeText(type);
-            selectedDbDate = safeText(date);
-
-            applyOriginalType();
-            configureCategoryAvailability();
-            prefillAmount(amount);
-            prefillDate(selectedDbDate);
-            etCatatan.setText(safeText(note));
-            updateCategorySelection(resolveCategory(category));
-        } finally {
-            if (cursor != null) {
-                cursor.close();
-            }
+        Transaction tx = transactionRepository.getTransactionById(transactionId);
+        if (tx == null) {
+            Toast.makeText(this, "Transaksi tidak ditemukan", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
         }
+
+        originalType = safeText(tx.getType());
+        selectedDbDate = safeText(tx.getDate());
+
+        applyOriginalType();
+        configureCategoryAvailability();
+        etNominal.setText(CurrencyUtils.formatPlainNumber(tx.getAmount()));
+        prefillDate(selectedDbDate);
+        etCatatan.setText(safeText(tx.getNote()));
+        updateCategorySelection(resolveCategory(tx.getCategory()));
     }
 
     private void applyOriginalType() {
-        if (TYPE_PEMASUKAN.equals(originalType)) {
+        if (CategoryUtils.TYPE_PEMASUKAN.equals(originalType)) {
             radioGroup.check(R.id.radioPemasukan);
         } else {
-            originalType = TYPE_PENGELUARAN;
+            originalType = CategoryUtils.TYPE_PENGELUARAN;
             radioGroup.check(R.id.radioPengeluaran);
         }
 
         radioPengeluaran.setEnabled(false);
         radioPemasukan.setEnabled(false);
-        radioPengeluaran.setAlpha(TYPE_PENGELUARAN.equals(originalType) ? 1f : 0.55f);
-        radioPemasukan.setAlpha(TYPE_PEMASUKAN.equals(originalType) ? 1f : 0.55f);
+        radioPengeluaran.setAlpha(CategoryUtils.TYPE_PENGELUARAN.equals(originalType) ? 1f : 0.55f);
+        radioPemasukan.setAlpha(CategoryUtils.TYPE_PEMASUKAN.equals(originalType) ? 1f : 0.55f);
         radioPengeluaran.setTextColor(
-                TYPE_PENGELUARAN.equals(originalType) ? 0xFF306D29 : 0xFF262A24);
+                CategoryUtils.TYPE_PENGELUARAN.equals(originalType) ? 0xFF306D29 : 0xFF262A24);
         radioPemasukan.setTextColor(
-                TYPE_PEMASUKAN.equals(originalType) ? 0xFF306D29 : 0xFF262A24);
+                CategoryUtils.TYPE_PEMASUKAN.equals(originalType) ? 0xFF306D29 : 0xFF262A24);
     }
 
     private void configureCategoryAvailability() {
         for (CategoryOption option : categoryOptions) {
             View categoryView = findViewById(option.rootId);
             boolean isAvailable = canSelectCategory(option.name)
-                    || (TYPE_PEMASUKAN.equals(originalType) && CATEGORY_PEMASUKAN.equals(option.name));
+                    || (CategoryUtils.TYPE_PEMASUKAN.equals(originalType)
+                    && CategoryUtils.CATEGORY_PEMASUKAN.equals(option.name));
             categoryView.setEnabled(isAvailable);
             categoryView.setAlpha(isAvailable ? 1f : 0.55f);
         }
     }
 
     private boolean canSelectCategory(String category) {
-        if (TYPE_PEMASUKAN.equals(originalType)) {
-            return CATEGORY_PEMASUKAN.equals(category);
+        if (CategoryUtils.TYPE_PEMASUKAN.equals(originalType)) {
+            return CategoryUtils.CATEGORY_PEMASUKAN.equals(category);
         }
-
-        return !CATEGORY_PEMASUKAN.equals(category);
-    }
-
-    private void prefillAmount(double amount) {
-        long roundedAmount = Math.round(amount);
-        etNominal.setText(formatNominalInput(String.valueOf(roundedAmount)));
+        return !CategoryUtils.CATEGORY_PEMASUKAN.equals(category);
     }
 
     private void prefillDate(String dbDate) {
-        Calendar parsedDate = parseDbDate(dbDate);
-        if (parsedDate == null) {
+        DateUtils.ParsedDate parsed = DateUtils.parseDate(dbDate);
+        if (!parsed.valid) {
             Calendar today = Calendar.getInstance();
-            selectedYear = today.get(Calendar.YEAR);
-            selectedMonth = today.get(Calendar.MONTH);
-            selectedDay = today.get(Calendar.DAY_OF_MONTH);
-            tvTanggal.setText(dbDate == null || dbDate.trim().isEmpty()
-                    ? formatDisplayDate(selectedYear, selectedMonth, selectedDay)
-                    : dbDate);
+            setSelectedDate(
+                    tvTanggal,
+                    today.get(Calendar.YEAR),
+                    today.get(Calendar.MONTH),
+                    today.get(Calendar.DAY_OF_MONTH)
+            );
             return;
         }
-
-        setSelectedDate(
-                tvTanggal,
-                parsedDate.get(Calendar.YEAR),
-                parsedDate.get(Calendar.MONTH),
-                parsedDate.get(Calendar.DAY_OF_MONTH)
-        );
-    }
-
-    private Calendar parseDbDate(String dbDate) {
-        if (dbDate == null || dbDate.trim().isEmpty()) {
-            return null;
-        }
-
-        SimpleDateFormat dbDateFormat =
-                new SimpleDateFormat("d/M/yyyy", new Locale("id", "ID"));
-        dbDateFormat.setLenient(false);
-
-        try {
-            Date parsedDate = dbDateFormat.parse(dbDate);
-            Calendar calendar = Calendar.getInstance();
-            calendar.setTime(parsedDate);
-            return calendar;
-        } catch (ParseException exception) {
-            return null;
-        }
+        setSelectedDate(tvTanggal, parsed.year, parsed.month - 1, parsed.day);
     }
 
     private String resolveCategory(String category) {
         String safeCategory = safeText(category);
-
-        if (TYPE_PEMASUKAN.equals(originalType)) {
-            return CATEGORY_PEMASUKAN;
+        if (CategoryUtils.TYPE_PEMASUKAN.equals(originalType)) {
+            return CategoryUtils.CATEGORY_PEMASUKAN;
         }
 
         for (CategoryOption option : categoryOptions) {
-            if (option.name.equals(safeCategory) && !CATEGORY_PEMASUKAN.equals(option.name)) {
+            if (option.name.equals(safeCategory) && !CategoryUtils.CATEGORY_PEMASUKAN.equals(option.name)) {
                 return safeCategory;
             }
         }
 
-        return CATEGORY_LAINNYA;
+        return CategoryUtils.CATEGORY_LAINNYA;
     }
 
     private void saveTransactionChanges() {
@@ -356,27 +306,13 @@ public class UpdateTransaksiActivity extends AppCompatActivity {
             return;
         }
 
-        String cleanedAmount = cleanNominalInput(etNominal.getText().toString());
-        if (cleanedAmount.isEmpty()) {
+        Long amount = CurrencyUtils.parseLongAmount(etNominal.getText().toString());
+        if (amount == null || amount <= 0) {
             Toast.makeText(this, "Masukkan nominal yang valid", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        double amount;
-        try {
-            amount = Double.parseDouble(cleanedAmount);
-        } catch (NumberFormatException exception) {
-            Toast.makeText(this, "Masukkan nominal yang valid", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        if (amount <= 0) {
-            Toast.makeText(this, "Masukkan nominal yang valid", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        if (selectedDbDate == null || selectedDbDate.trim().isEmpty()
-                || parseDbDate(selectedDbDate) == null) {
+        if (selectedDbDate == null || !DateUtils.parseDate(selectedDbDate).valid) {
             Toast.makeText(this, "Tanggal tidak valid", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -387,8 +323,7 @@ public class UpdateTransaksiActivity extends AppCompatActivity {
         }
 
         String note = etCatatan.getText().toString().trim();
-        DatabaseHelper dbHelper = new DatabaseHelper(this);
-        boolean success = dbHelper.updateTransaction(
+        boolean success = transactionRepository.updateTransaction(
                 transactionId,
                 originalType,
                 amount,
@@ -435,9 +370,7 @@ public class UpdateTransaksiActivity extends AppCompatActivity {
             return;
         }
 
-        DatabaseHelper dbHelper = new DatabaseHelper(this);
-        boolean success = dbHelper.deleteTransaction(transactionId);
-
+        boolean success = transactionRepository.deleteTransaction(transactionId);
         if (success) {
             Toast.makeText(this, "Transaksi berhasil dihapus", Toast.LENGTH_SHORT).show();
             setResult(RESULT_OK);
@@ -452,11 +385,11 @@ public class UpdateTransaksiActivity extends AppCompatActivity {
             return false;
         }
 
-        if (TYPE_PEMASUKAN.equals(originalType)) {
-            return CATEGORY_PEMASUKAN.equals(selectedCategory);
+        if (CategoryUtils.TYPE_PEMASUKAN.equals(originalType)) {
+            return CategoryUtils.CATEGORY_PEMASUKAN.equals(selectedCategory);
         }
 
-        if (CATEGORY_PEMASUKAN.equals(selectedCategory)) {
+        if (CategoryUtils.CATEGORY_PEMASUKAN.equals(selectedCategory)) {
             return false;
         }
 
@@ -477,83 +410,8 @@ public class UpdateTransaksiActivity extends AppCompatActivity {
         selectedYear = year;
         selectedMonth = month;
         selectedDay = day;
-        selectedDbDate = day + "/" + (month + 1) + "/" + year;
-        tvTanggal.setText(formatDisplayDate(year, month, day));
-    }
-
-    private String formatDisplayDate(int year, int month, int day) {
-        Calendar selectedDate = Calendar.getInstance();
-        selectedDate.clear();
-        selectedDate.set(year, month, day);
-
-        String dateText = day + " " + getIndonesianMonthName(month) + " "
-                + String.format(Locale.US, "%02d", year % 100);
-
-        Calendar today = Calendar.getInstance();
-        clearTime(today);
-
-        Calendar yesterday = (Calendar) today.clone();
-        yesterday.add(Calendar.DAY_OF_MONTH, -1);
-
-        if (isSameDate(selectedDate, today)) {
-            return "Hari ini, " + dateText;
-        }
-
-        if (isSameDate(selectedDate, yesterday)) {
-            return "Kemarin, " + dateText;
-        }
-
-        return getIndonesianDayName(selectedDate) + ", " + dateText;
-    }
-
-    private void clearTime(Calendar calendar) {
-        calendar.set(Calendar.HOUR_OF_DAY, 0);
-        calendar.set(Calendar.MINUTE, 0);
-        calendar.set(Calendar.SECOND, 0);
-        calendar.set(Calendar.MILLISECOND, 0);
-    }
-
-    private boolean isSameDate(Calendar firstDate, Calendar secondDate) {
-        return firstDate.get(Calendar.YEAR) == secondDate.get(Calendar.YEAR)
-                && firstDate.get(Calendar.MONTH) == secondDate.get(Calendar.MONTH)
-                && firstDate.get(Calendar.DAY_OF_MONTH) == secondDate.get(Calendar.DAY_OF_MONTH);
-    }
-
-    private String getIndonesianDayName(Calendar date) {
-        String[] dayNames = {
-                "Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"
-        };
-
-        return dayNames[date.get(Calendar.DAY_OF_WEEK) - 1];
-    }
-
-    private String getIndonesianMonthName(int month) {
-        String[] monthNames = {
-                "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-                "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-        };
-
-        return monthNames[month];
-    }
-
-    private String cleanNominalInput(String value) {
-        return value
-                .replace("Rp", "")
-                .replace(".", "")
-                .replace(" ", "")
-                .replaceAll("[^0-9]", "");
-    }
-
-    private String formatNominalInput(String value) {
-        if (value.isEmpty()) {
-            return "";
-        }
-
-        try {
-            return String.format(Locale.US, "%,d", Long.parseLong(value)).replace(",", ".");
-        } catch (NumberFormatException exception) {
-            return value;
-        }
+        selectedDbDate = DateUtils.toIsoDate(year, month + 1, day);
+        tvTanggal.setText(DateUtils.formatDisplayDateShortYear(year, month, day));
     }
 
     private static class CategoryOption {

@@ -8,6 +8,12 @@ import androidx.annotation.Nullable;
 import android.content.ContentValues;
 import android.database.Cursor;
 
+/**
+ * @deprecated Since Artos v1.1, SQLite storage and safe migrations are handled by the Rust
+ * {@code artos-core} library via {@link com.java.kalkulatorkeuangan.core.TransactionRepository}
+ * and {@link com.java.kalkulatorkeuangan.core.BudgetRepository}.
+ */
+@Deprecated
 public class DatabaseHelper extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "keuangan.db";

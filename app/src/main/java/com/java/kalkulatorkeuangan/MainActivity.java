@@ -10,6 +10,8 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.java.kalkulatorkeuangan.core.ArtosModels;
+
 public class MainActivity extends AppCompatActivity {
 
     private SessionManager session;
@@ -18,10 +20,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Inisialisasi SessionManager
         session = new SessionManager(this);
 
-        // Kalau user sudah login, langsung ke Home
         if (session.isLoggedIn()) {
             startActivity(new Intent(MainActivity.this, HomeActivity.class));
             finish();
@@ -35,11 +35,9 @@ public class MainActivity extends AppCompatActivity {
         Button btnLogin = findViewById(R.id.btnLogin);
 
         btnLogin.setOnClickListener(v -> {
-
             String username = etUsername.getText().toString().trim();
             String password = etPassword.getText().toString().trim();
 
-            // Validasi input
             if (username.isEmpty() || password.isEmpty()) {
                 Toast.makeText(MainActivity.this,
                         "Masukkan Username dan Password",
@@ -47,30 +45,25 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
-            // Kalau belum pernah bikin akun
             if (!session.isUserRegistered()) {
-
-                session.saveUser(username, password);
-                session.login();
-
+                ArtosModels.AuthActionResult result = session.register(username, password);
+                if (!result.success) {
+                    Toast.makeText(MainActivity.this, result.errorMessage, Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 Toast.makeText(MainActivity.this,
                         "Akun berhasil dibuat",
                         Toast.LENGTH_SHORT).show();
-
-            }
-            // Kalau akun sudah ada
-            else {
-
-                if (!session.checkLogin(username, password)) {
-
+            } else {
+                ArtosModels.AuthActionResult result = session.login(username, password);
+                if (!result.success) {
                     Toast.makeText(MainActivity.this,
-                            "Username atau Password salah",
+                            result.errorMessage.isEmpty()
+                                    ? "Username atau Password salah"
+                                    : result.errorMessage,
                             Toast.LENGTH_SHORT).show();
-
                     return;
                 }
-
-                session.login();
             }
 
             etUsername.clearFocus();
@@ -79,7 +72,6 @@ public class MainActivity extends AppCompatActivity {
 
             startActivity(new Intent(MainActivity.this, HomeActivity.class));
             finish();
-
         });
     }
 

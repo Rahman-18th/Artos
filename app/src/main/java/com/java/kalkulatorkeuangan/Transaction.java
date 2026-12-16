@@ -4,20 +4,20 @@ public class Transaction {
 
     private int id;
     private String type;
-    private double amount;
+    private long amount;
     private String category;
     private String note;
     private String date;
 
-    public Transaction(String type, double amount, String note, String date) {
+    public Transaction(String type, long amount, String note, String date) {
         this(0, type, amount, "", note, date);
     }
 
-    public Transaction(String type, double amount, String category, String note, String date) {
+    public Transaction(String type, long amount, String category, String note, String date) {
         this(0, type, amount, category, note, date);
     }
 
-    public Transaction(int id, String type, double amount, String category, String note, String date) {
+    public Transaction(int id, String type, long amount, String category, String note, String date) {
         this.id = id;
         this.type = type;
         this.amount = amount;
@@ -34,7 +34,7 @@ public class Transaction {
         return type;
     }
 
-    public double getAmount() {
+    public long getAmount() {
         return amount;
     }
 

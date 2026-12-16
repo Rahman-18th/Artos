@@ -1,14 +1,11 @@
 package com.java.kalkulatorkeuangan;
 
-import android.content.Intent;
 import android.content.Context;
-import android.database.Cursor;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-
-import android.content.SharedPreferences;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
@@ -21,20 +18,21 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
 
-import java.text.NumberFormat;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import com.java.kalkulatorkeuangan.core.ArtosModels;
+import com.java.kalkulatorkeuangan.core.BudgetRepository;
+import com.java.kalkulatorkeuangan.core.TransactionRepository;
+import com.java.kalkulatorkeuangan.utils.CurrencyUtils;
+
 import java.util.Calendar;
-import java.util.Date;
 import java.util.Locale;
 
 public class BudgetActivity extends AppCompatActivity {
 
-    private DatabaseHelper dbHelper;
-    private SharedPreferences budgetPrefs;
+    private TransactionRepository transactionRepository;
+    private BudgetRepository budgetRepository;
     private TextView tvSisaBudget;
     private TextView tvInfoBudget;
     private TextView tvBudgetUsed;
@@ -48,11 +46,12 @@ public class BudgetActivity extends AppCompatActivity {
     private View cardEditBudget;
     private EditText etTargetBudget;
     private boolean isFormattingBudgetInput = false;
+    private long latestTargetBudget = 5_000_000L;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Taruh baris ini di dalam fungsi onCreate() kamu
+
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -62,7 +61,6 @@ public class BudgetActivity extends AppCompatActivity {
             }
         });
 
-        // 1. PASTIKAN NAMA LAYOUT SESUAI
         setContentView(R.layout.activity_budget);
         etTargetBudget = findViewById(R.id.etTargetBudget);
         Button btnUpdateBudget = findViewById(R.id.btnUpdateBudget);
@@ -82,8 +80,8 @@ public class BudgetActivity extends AppCompatActivity {
         progressBudget = findViewById(R.id.progressBudget);
         cardEditBudget = findViewById(R.id.cardEditBudget);
 
-        dbHelper = new DatabaseHelper(this);
-        budgetPrefs = getSharedPreferences("BudgetPrefs", MODE_PRIVATE);
+        transactionRepository = new TransactionRepository(this);
+        budgetRepository = new BudgetRepository(this);
 
         setupEditBudgetCard(tvBudgetEdit, btnUpdateBudget, btnCancelEditBudget);
         btnResetSaldo.setOnClickListener(v -> showResetDialog());
@@ -93,20 +91,13 @@ public class BudgetActivity extends AppCompatActivity {
     }
 
     private void showResetDialog() {
-
         new AlertDialog.Builder(this)
                 .setTitle("Reset Saldo")
                 .setMessage("Semua transaksi akan dihapus. Yakin ingin melanjutkan?")
                 .setPositiveButton("Reset", (dialog, which) -> {
-
-                    dbHelper.resetSaldo();
-
+                    transactionRepository.resetTransactions();
                     updateBudgetData();
-
-                    Toast.makeText(this,
-                            "Saldo berhasil direset",
-                            Toast.LENGTH_SHORT).show();
-
+                    Toast.makeText(this, "Saldo berhasil direset", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("Batal", null)
                 .show();
@@ -119,8 +110,6 @@ public class BudgetActivity extends AppCompatActivity {
             updateBudgetData();
         }
     }
-
-    // FUNGSI TOMBOL BACK DI HP BIAR SELALU BALIK KE HOME
 
     private void setupEditBudgetCard(TextView tvBudgetEdit, Button btnUpdateBudget, Button btnCancelEditBudget) {
         cardEditBudget.setVisibility(View.GONE);
@@ -157,8 +146,7 @@ public class BudgetActivity extends AppCompatActivity {
     }
 
     private void showEditBudgetCard() {
-        float currentBudget = budgetPrefs.getFloat("budget", 5000000);
-        etTargetBudget.setText(formatPlainNumber(currentBudget));
+        etTargetBudget.setText(CurrencyUtils.formatPlainNumber(latestTargetBudget));
         etTargetBudget.setSelection(etTargetBudget.getText().length());
         cardEditBudget.setVisibility(View.VISIBLE);
     }
@@ -167,8 +155,7 @@ public class BudgetActivity extends AppCompatActivity {
         if (resetInput) {
             etTargetBudget.setText("");
         } else {
-            float currentBudget = budgetPrefs.getFloat("budget", 5000000);
-            etTargetBudget.setText(formatPlainNumber(currentBudget));
+            etTargetBudget.setText(CurrencyUtils.formatPlainNumber(latestTargetBudget));
         }
         etTargetBudget.clearFocus();
         hideKeyboard();
@@ -176,16 +163,22 @@ public class BudgetActivity extends AppCompatActivity {
     }
 
     private void saveBudgetFromInput() {
-        Float parsedBudget = parseBudgetInput(etTargetBudget.getText().toString());
-
+        Long parsedBudget = CurrencyUtils.parseLongAmount(etTargetBudget.getText().toString());
         if (parsedBudget == null || parsedBudget <= 0) {
             Toast.makeText(this, "Masukkan budget yang valid", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        budgetPrefs.edit()
-                .putFloat("budget", parsedBudget)
-                .apply();
+        Calendar now = Calendar.getInstance();
+        boolean saved = budgetRepository.setBudget(
+                now.get(Calendar.MONTH) + 1,
+                now.get(Calendar.YEAR),
+                parsedBudget
+        );
+        if (!saved) {
+            Toast.makeText(this, "Gagal memperbarui budget", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         updateBudgetData();
         hideEditBudgetCard(true);
@@ -208,51 +201,20 @@ public class BudgetActivity extends AppCompatActivity {
                     return;
                 }
 
-                String digitsOnly = editable.toString().replaceAll("[^0-9]", "");
+                String digitsOnly = CurrencyUtils.cleanNominalInput(editable.toString());
                 if (digitsOnly.isEmpty()) {
                     return;
                 }
 
-                try {
-                    long amount = Long.parseLong(digitsOnly);
-                    String formatted = formatPlainNumber(amount);
-                    if (!formatted.equals(editable.toString())) {
-                        isFormattingBudgetInput = true;
-                        etTargetBudget.setText(formatted);
-                        etTargetBudget.setSelection(formatted.length());
-                        isFormattingBudgetInput = false;
-                    }
-                } catch (NumberFormatException e) {
+                String formatted = CurrencyUtils.formatNominalInput(digitsOnly);
+                if (!formatted.equals(editable.toString())) {
                     isFormattingBudgetInput = true;
-                    etTargetBudget.setText("");
+                    etTargetBudget.setText(formatted);
+                    etTargetBudget.setSelection(formatted.length());
                     isFormattingBudgetInput = false;
                 }
             }
         });
-    }
-
-    private Float parseBudgetInput(String input) {
-        if (input == null) {
-            return null;
-        }
-
-        String digitsOnly = input.replaceAll("[^0-9]", "");
-        if (digitsOnly.isEmpty()) {
-            return null;
-        }
-
-        try {
-            return Float.parseFloat(digitsOnly);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    private String formatPlainNumber(double amount) {
-        NumberFormat numberFormat = NumberFormat.getNumberInstance(new Locale("id", "ID"));
-        numberFormat.setMaximumFractionDigits(0);
-        numberFormat.setMinimumFractionDigits(0);
-        return numberFormat.format(Math.abs(amount));
     }
 
     private void hideKeyboard() {
@@ -264,107 +226,21 @@ public class BudgetActivity extends AppCompatActivity {
     }
 
     private void updateBudgetData() {
-        double totalBudget = budgetPrefs.getFloat("budget", 5000000);
-        double usedThisMonth = calculateCurrentMonthExpense();
-        double remainingBudget = totalBudget - usedThisMonth;
-        double usedPercentage = 0;
+        Calendar now = Calendar.getInstance();
+        ArtosModels.BudgetSummary summary = budgetRepository.getBudgetSummary(
+                now.get(Calendar.MONTH) + 1,
+                now.get(Calendar.YEAR)
+        );
+        latestTargetBudget = summary.targetBudget;
 
-        if (totalBudget > 0) {
-            usedPercentage = (usedThisMonth / totalBudget) * 100;
-        } else {
-            remainingBudget = 0;
-        }
-
-        int progress = (int) Math.round(usedPercentage);
-        if (progress < 0) {
-            progress = 0;
-        } else if (progress > 100) {
-            progress = 100;
-        }
-
-        tvSisaBudget.setText(formatSignedRupiah(remainingBudget));
-        tvBudgetUsed.setText("Terpakai " + formatRupiah(usedThisMonth));
-        tvBudgetTotal.setText("dari " + formatRupiah(totalBudget));
-        tvBudgetPercentBadge.setText(formatPercentage(usedPercentage) + " terpakai");
-        tvInfoBudget.setText(formatPercentage(usedPercentage) + " dari total " + formatRupiah(totalBudget) + " sudah terpakai");
-        progressBudget.setProgress(progress);
-        updateBudgetStatus(usedPercentage);
-    }
-
-    private double calculateCurrentMonthExpense() {
-        double total = 0;
-        Cursor cursor = dbHelper.getAllTransactions();
-
-        if (cursor == null) {
-            return total;
-        }
-
-        Calendar currentCalendar = Calendar.getInstance();
-
-        try {
-            int typeIndex = cursor.getColumnIndex("type");
-            int amountIndex = cursor.getColumnIndex("amount");
-            int dateIndex = cursor.getColumnIndex("date");
-
-            if (typeIndex == -1 || amountIndex == -1 || dateIndex == -1) {
-                return total;
-            }
-
-            while (cursor.moveToNext()) {
-                String type = cursor.getString(typeIndex);
-                String dateText = cursor.getString(dateIndex);
-
-                if ("Pengeluaran".equals(type) && isSameMonthYear(dateText, currentCalendar)) {
-                    total += cursor.getDouble(amountIndex);
-                }
-            }
-        } finally {
-            cursor.close();
-        }
-
-        return total;
-    }
-
-    private boolean isSameMonthYear(String dateText, Calendar targetCalendar) {
-        Calendar transactionCalendar = parseTransactionDate(dateText);
-        if (transactionCalendar == null) {
-            return false;
-        }
-
-        return transactionCalendar.get(Calendar.YEAR) == targetCalendar.get(Calendar.YEAR)
-                && transactionCalendar.get(Calendar.MONTH) == targetCalendar.get(Calendar.MONTH);
-    }
-
-    private Calendar parseTransactionDate(String dateText) {
-        if (dateText == null || dateText.trim().isEmpty()) {
-            return null;
-        }
-
-        SimpleDateFormat dbDateFormat = new SimpleDateFormat("d/M/yyyy", Locale.getDefault());
-        dbDateFormat.setLenient(false);
-
-        try {
-            Date parsedDate = dbDateFormat.parse(dateText.trim());
-            Calendar calendar = Calendar.getInstance();
-            calendar.setTime(parsedDate);
-            return calendar;
-        } catch (ParseException e) {
-            return null;
-        }
-    }
-
-    private String formatRupiah(double amount) {
-        NumberFormat numberFormat = NumberFormat.getNumberInstance(new Locale("id", "ID"));
-        numberFormat.setMaximumFractionDigits(0);
-        numberFormat.setMinimumFractionDigits(0);
-        return "Rp " + numberFormat.format(Math.abs(amount));
-    }
-
-    private String formatSignedRupiah(double amount) {
-        if (amount < 0) {
-            return "- " + formatRupiah(amount);
-        }
-        return formatRupiah(amount);
+        tvSisaBudget.setText(CurrencyUtils.formatBudgetSignedRupiah(summary.remainingBudget));
+        tvBudgetUsed.setText("Terpakai " + CurrencyUtils.formatRupiah(summary.usedAmount));
+        tvBudgetTotal.setText("dari " + CurrencyUtils.formatRupiah(summary.targetBudget));
+        tvBudgetPercentBadge.setText(formatPercentage(summary.usedPercentage) + " terpakai");
+        tvInfoBudget.setText(formatPercentage(summary.usedPercentage)
+                + " dari total " + CurrencyUtils.formatRupiah(summary.targetBudget) + " sudah terpakai");
+        progressBudget.setProgress(summary.progressPercent);
+        updateBudgetStatus(summary.status);
     }
 
     private String formatPercentage(double percentage) {
@@ -374,13 +250,13 @@ public class BudgetActivity extends AppCompatActivity {
         return String.format(new Locale("id", "ID"), "%.1f%%", percentage);
     }
 
-    private void updateBudgetStatus(double usedPercentage) {
-        if (usedPercentage < 80) {
+    private void updateBudgetStatus(String status) {
+        if ("safe".equals(status)) {
             ivBudgetStatusIcon.setImageResource(R.drawable.ic_check_budget);
             budgetStatusIconContainer.setBackground(createRoundedBackground("#D8EFD4", 14));
             tvBudgetStatusTitle.setText("Pengeluaran masih terkendali");
             tvBudgetStatusDescription.setText("Kamu masih dalam batas budget bulan ini. Terus pertahankan pola baik ini sampai akhir bulan nanti.");
-        } else if (usedPercentage <= 100) {
+        } else if ("warning".equals(status)) {
             ivBudgetStatusIcon.setImageResource(R.drawable.ic_warning_budget);
             budgetStatusIconContainer.setBackground(createRoundedBackground("#FFF0B8", 14));
             tvBudgetStatusTitle.setText("Budget hampir mencapai batas");
@@ -403,5 +279,4 @@ public class BudgetActivity extends AppCompatActivity {
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
-
 }

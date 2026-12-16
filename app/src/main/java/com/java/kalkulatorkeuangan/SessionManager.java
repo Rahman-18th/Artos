@@ -1,65 +1,43 @@
 package com.java.kalkulatorkeuangan;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
+import com.java.kalkulatorkeuangan.core.ArtosModels;
+import com.java.kalkulatorkeuangan.core.AuthRepository;
+
+/**
+ * Facade delegating authentication and session lifecycle to Rust-backed {@link AuthRepository}.
+ * Passwords are never stored in plain text, and logout clears only the session state.
+ */
 public class SessionManager {
 
-    private static final String PREF_NAME = "KalkulatorKeuangan";
-
-    private static final String KEY_USERNAME = "USERNAME";
-    private static final String KEY_PASSWORD = "PASSWORD";
-    private static final String KEY_LOGIN = "IS_LOGIN";
-
-    private SharedPreferences preferences;
-    private SharedPreferences.Editor editor;
+    private final AuthRepository authRepository;
 
     public SessionManager(Context context) {
-        preferences = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-        editor = preferences.edit();
+        this.authRepository = new AuthRepository(context);
     }
 
-    // Simpan akun pertama kali
-    public void saveUser(String username, String password) {
-        editor.putString(KEY_USERNAME, username);
-        editor.putString(KEY_PASSWORD, password);
-        editor.apply();
+    public ArtosModels.AuthActionResult register(String username, String password) {
+        return authRepository.register(username, password);
     }
 
-    // Login berhasil
-    public void login() {
-        editor.putBoolean(KEY_LOGIN, true);
-        editor.apply();
+    public ArtosModels.AuthActionResult login(String username, String password) {
+        return authRepository.login(username, password);
     }
 
-    // Logout
     public void logout() {
-        editor.clear();
-        editor.apply();
+        authRepository.logout();
     }
 
-    // Apakah user sedang login?
     public boolean isLoggedIn() {
-        return preferences.getBoolean(KEY_LOGIN, false);
+        return authRepository.getSession().isLoggedIn;
     }
 
-    // Apakah akun sudah pernah dibuat?
     public boolean isUserRegistered() {
-        return preferences.contains(KEY_USERNAME);
-    }
-
-    // Cek username dan password
-    public boolean checkLogin(String username, String password) {
-
-        String savedUser = preferences.getString(KEY_USERNAME, "");
-        String savedPass = preferences.getString(KEY_PASSWORD, "");
-
-        return username.equals(savedUser) &&
-                password.equals(savedPass);
+        return authRepository.getSession().isRegistered;
     }
 
     public String getUsername() {
-        return preferences.getString(KEY_USERNAME, "");
+        return authRepository.getSession().username;
     }
-
 }

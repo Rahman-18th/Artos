@@ -1,0 +1,90 @@
+package com.java.kalkulatorkeuangan.core;
+
+import android.content.Context;
+
+import java.io.File;
+
+public final class ArtosCoreBridge {
+    private static final String DATABASE_NAME = "keuangan.db";
+
+    static {
+        System.loadLibrary("artos_core");
+    }
+
+    private ArtosCoreBridge() {
+    }
+
+    public static String getDatabasePath(Context context) {
+        File dbFile = context.getApplicationContext().getDatabasePath(DATABASE_NAME);
+        File parent = dbFile.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
+        return dbFile.getAbsolutePath();
+    }
+
+    public static native String nativeInitDb(String dbPath);
+
+    public static native String nativeInsertTransaction(
+            String dbPath,
+            String txType,
+            long amount,
+            String category,
+            String note,
+            String date
+    );
+
+    public static native String nativeUpdateTransaction(
+            String dbPath,
+            long id,
+            String txType,
+            long amount,
+            String category,
+            String note,
+            String date
+    );
+
+    public static native String nativeDeleteTransaction(String dbPath, long id);
+
+    public static native String nativeGetTransactionById(String dbPath, long id);
+
+    public static native String nativeFilterTransactions(
+            String dbPath,
+            String categoryFilter,
+            String searchQuery
+    );
+
+    public static native String nativeResetTransactions(String dbPath);
+
+    public static native String nativeGetDashboardSummary(String dbPath, int month, int year);
+
+    public static native String nativeGetBudgetSummary(String dbPath, int month, int year);
+
+    public static native String nativeSetBudget(String dbPath, int month, int year, long amount);
+
+    public static native String nativeMigrateLegacyBudget(
+            String dbPath,
+            int month,
+            int year,
+            long amount
+    );
+
+    public static native String nativeGetExpenseAnalysis(String dbPath, int month, int year);
+
+    public static native String nativeGetAuthSession(String dbPath);
+
+    public static native String nativeRegisterUser(String dbPath, String username, String password);
+
+    public static native String nativeLoginUser(String dbPath, String username, String password);
+
+    public static native String nativeLogoutSession(String dbPath);
+
+    public static native String nativeMigrateLegacyUser(
+            String dbPath,
+            String username,
+            String password,
+            boolean wasLoggedIn
+    );
+
+    public static native String nativeGetCategories();
+}

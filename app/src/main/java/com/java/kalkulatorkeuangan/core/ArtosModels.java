@@ -1,0 +1,140 @@
+package com.java.kalkulatorkeuangan.core;
+
+import com.java.kalkulatorkeuangan.Transaction;
+
+import java.util.List;
+
+public final class ArtosModels {
+    private ArtosModels() {
+    }
+
+    public static final class DashboardSummary {
+        public final long totalIncome;
+        public final long totalExpense;
+        public final long totalBalance;
+        public final long monthlyIncome;
+        public final long monthlyExpense;
+        public final long monthlyBalance;
+        public final long budgetTarget;
+        public final long budgetRemaining;
+        public final int budgetPercentCapped;
+        public final List<Transaction> recentTransactions;
+
+        public DashboardSummary(
+                long totalIncome,
+                long totalExpense,
+                long totalBalance,
+                long monthlyIncome,
+                long monthlyExpense,
+                long monthlyBalance,
+                long budgetTarget,
+                long budgetRemaining,
+                int budgetPercentCapped,
+                List<Transaction> recentTransactions
+        ) {
+            this.totalIncome = totalIncome;
+            this.totalExpense = totalExpense;
+            this.totalBalance = totalBalance;
+            this.monthlyIncome = monthlyIncome;
+            this.monthlyExpense = monthlyExpense;
+            this.monthlyBalance = monthlyBalance;
+            this.budgetTarget = budgetTarget;
+            this.budgetRemaining = budgetRemaining;
+            this.budgetPercentCapped = budgetPercentCapped;
+            this.recentTransactions = recentTransactions;
+        }
+    }
+
+    public static final class BudgetSummary {
+        public final int month;
+        public final int year;
+        public final long targetBudget;
+        public final long usedAmount;
+        public final long remainingBudget;
+        public final double usedPercentage;
+        public final int progressPercent;
+        public final String status;
+
+        public BudgetSummary(
+                int month,
+                int year,
+                long targetBudget,
+                long usedAmount,
+                long remainingBudget,
+                double usedPercentage,
+                int progressPercent,
+                String status
+        ) {
+            this.month = month;
+            this.year = year;
+            this.targetBudget = targetBudget;
+            this.usedAmount = usedAmount;
+            this.remainingBudget = remainingBudget;
+            this.usedPercentage = usedPercentage;
+            this.progressPercent = progressPercent;
+            this.status = status;
+        }
+    }
+
+    public static final class CategorySummary {
+        public final String category;
+        public final long total;
+
+        public CategorySummary(String category, long total) {
+            this.category = category;
+            this.total = total;
+        }
+    }
+
+    public static final class SixMonthChart {
+        public final String[] monthLabels;
+        public final double[] monthlyTotals;
+        public final double averageValue;
+
+        public SixMonthChart(String[] monthLabels, double[] monthlyTotals, double averageValue) {
+            this.monthLabels = monthLabels;
+            this.monthlyTotals = monthlyTotals;
+            this.averageValue = averageValue;
+        }
+    }
+
+    public static final class ExpenseAnalysis {
+        public final long monthlyTotal;
+        public final SixMonthChart chart;
+        public final List<CategorySummary> categories;
+
+        public ExpenseAnalysis(
+                long monthlyTotal,
+                SixMonthChart chart,
+                List<CategorySummary> categories
+        ) {
+            this.monthlyTotal = monthlyTotal;
+            this.chart = chart;
+            this.categories = categories;
+        }
+    }
+
+    public static final class AuthSession {
+        public final boolean isRegistered;
+        public final boolean isLoggedIn;
+        public final String username;
+
+        public AuthSession(boolean isRegistered, boolean isLoggedIn, String username) {
+            this.isRegistered = isRegistered;
+            this.isLoggedIn = isLoggedIn;
+            this.username = username == null ? "" : username;
+        }
+    }
+
+    public static final class AuthActionResult {
+        public final boolean success;
+        public final AuthSession session;
+        public final String errorMessage;
+
+        public AuthActionResult(boolean success, AuthSession session, String errorMessage) {
+            this.success = success;
+            this.session = session;
+            this.errorMessage = errorMessage == null ? "" : errorMessage;
+        }
+    }
+}
