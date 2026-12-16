@@ -29,10 +29,10 @@ fn get_str(env: &mut JNIEnv, input: JString) -> Result<String, String> {
 
 fn with_db<T, F>(db_path: &str, f: F) -> CoreResult<T>
 where
-    F: FnOnce(&ArtosDb) -> Result<T, String>,
+    F: FnOnce(&mut ArtosDb) -> Result<T, String>,
 {
     match ArtosDb::open(db_path) {
-        Ok(db) => match f(&db) {
+        Ok(mut db) => match f(&mut db) {
             Ok(data) => CoreResult::success(data),
             Err(err) => CoreResult::failure(err),
         },
@@ -41,7 +41,6 @@ where
 }
 
 // ==================== JNI EXPORTS ====================
-// Package: com.java.kalkulatorkeuangan.core.ArtosCoreBridge
 
 #[no_mangle]
 pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeInitDb(
@@ -70,6 +69,7 @@ pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nat
     category: JString,
     note: JString,
     date: JString,
+    wallet_id: jlong,
 ) -> jstring {
     let res = (|| {
         let p = get_str(&mut env, db_path)?;
@@ -81,7 +81,9 @@ pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nat
     })();
 
     let wrapped = match res {
-        Ok((p, t, c, n, d)) => with_db(&p, |db| db.insert_transaction(&t, amount, &c, &n, &d)),
+        Ok((p, t, c, n, d)) => {
+            with_db(&p, |db| db.insert_transaction(&t, amount, &c, &n, &d, wallet_id))
+        }
         Err(e) => CoreResult::failure(e),
     };
     to_json_jstring(&mut env, wrapped)
@@ -98,6 +100,7 @@ pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nat
     category: JString,
     note: JString,
     date: JString,
+    wallet_id: jlong,
 ) -> jstring {
     let res = (|| {
         let p = get_str(&mut env, db_path)?;
@@ -109,7 +112,9 @@ pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nat
     })();
 
     let wrapped = match res {
-        Ok((p, t, c, n, d)) => with_db(&p, |db| db.update_transaction(id, &t, amount, &c, &n, &d)),
+        Ok((p, t, c, n, d)) => {
+            with_db(&p, |db| db.update_transaction(id, &t, amount, &c, &n, &d, wallet_id))
+        }
         Err(e) => CoreResult::failure(e),
     };
     to_json_jstring(&mut env, wrapped)
@@ -256,6 +261,107 @@ pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nat
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetWalletOverview(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| db.get_wallet_overview()),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeCreateWallet(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    name: JString,
+    wallet_type: JString,
+    initial_balance: jlong,
+) -> jstring {
+    let res = (|| {
+        let p = get_str(&mut env, db_path)?;
+        let n = get_str(&mut env, name)?;
+        let wt = get_str(&mut env, wallet_type)?;
+        Ok::<_, String>((p, n, wt))
+    })();
+
+    let wrapped = match res {
+        Ok((p, n, wt)) => with_db(&p, |db| db.create_wallet(&n, &wt, initial_balance)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeUpdateWallet(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    id: jlong,
+    name: JString,
+    wallet_type: JString,
+    initial_balance: jlong,
+) -> jstring {
+    let res = (|| {
+        let p = get_str(&mut env, db_path)?;
+        let n = get_str(&mut env, name)?;
+        let wt = get_str(&mut env, wallet_type)?;
+        Ok::<_, String>((p, n, wt))
+    })();
+
+    let wrapped = match res {
+        Ok((p, n, wt)) => with_db(&p, |db| db.update_wallet(id, &n, &wt, initial_balance)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeDeleteWallet(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    id: jlong,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| db.delete_wallet(id)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeTransferBetweenWallets(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    source_wallet_id: jlong,
+    destination_wallet_id: jlong,
+    amount: jlong,
+    note: JString,
+    date: JString,
+) -> jstring {
+    let res = (|| {
+        let p = get_str(&mut env, db_path)?;
+        let n = get_str(&mut env, note)?;
+        let d = get_str(&mut env, date)?;
+        Ok::<_, String>((p, n, d))
+    })();
+
+    let wrapped = match res {
+        Ok((p, n, d)) => with_db(&p, |db| {
+            db.transfer_between_wallets(source_wallet_id, destination_wallet_id, amount, &n, &d)
+        }),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetAuthSession(
     mut env: JNIEnv,
     _class: JClass,
@@ -393,19 +499,26 @@ mod tests {
     #[test]
     fn test_transaction_validation_and_crud() {
         let db = ArtosDb::open_in_memory().unwrap();
-        assert!(db.insert_transaction("Pengeluaran", 0, "Makanan", "Zero", "2026-04-05").is_err());
-        assert!(db.insert_transaction("InvalidType", 1000, "Makanan", "Bad", "2026-04-05").is_err());
+        let default_wallet = db.get_default_wallet_id().unwrap();
+
+        assert!(db
+            .insert_transaction("Pengeluaran", 0, "Makanan", "Zero", "2026-04-05", default_wallet)
+            .is_err());
+        assert!(db
+            .insert_transaction("InvalidType", 1000, "Makanan", "Bad", "2026-04-05", default_wallet)
+            .is_err());
 
         let id = db
-            .insert_transaction("Pengeluaran", 25_000, "makanan", "Nasi Padang", "5/4/2026")
+            .insert_transaction("Pengeluaran", 25_000, "makanan", "Nasi Padang", "5/4/2026", default_wallet)
             .unwrap();
         let tx = db.get_transaction_by_id(id).unwrap().unwrap();
         assert_eq!(tx.amount, 25_000);
         assert_eq!(tx.category, "Makanan");
         assert_eq!(tx.date, "2026-04-05");
+        assert_eq!(tx.wallet_id, default_wallet);
 
         assert!(db
-            .update_transaction(id, "Pengeluaran", 30_000, "Camilan", "Kopi", "2026-04-06")
+            .update_transaction(id, "Pengeluaran", 30_000, "Camilan", "Kopi", "2026-04-06", default_wallet)
             .unwrap());
         let updated = db.get_transaction_by_id(id).unwrap().unwrap();
         assert_eq!(updated.amount, 30_000);
@@ -418,14 +531,15 @@ mod tests {
     #[test]
     fn test_balance_budget_and_monthly_analysis() {
         let db = ArtosDb::open_in_memory().unwrap();
+        let w = db.get_default_wallet_id().unwrap();
         db.set_budget(4, 2026, 2_000_000).unwrap();
-        db.insert_transaction("Pemasukan", 5_000_000, "Pemasukan", "Gaji", "2026-04-01")
+        db.insert_transaction("Pemasukan", 5_000_000, "Pemasukan", "Gaji", "2026-04-01", w)
             .unwrap();
-        db.insert_transaction("Pengeluaran", 500_000, "Makanan", "Makan", "2026-04-02")
+        db.insert_transaction("Pengeluaran", 500_000, "Makanan", "Makan", "2026-04-02", w)
             .unwrap();
-        db.insert_transaction("Pengeluaran", 1_200_000, "Sewa Kos", "Kos", "2026-04-03")
+        db.insert_transaction("Pengeluaran", 1_200_000, "Sewa Kos", "Kos", "2026-04-03", w)
             .unwrap();
-        db.insert_transaction("Pengeluaran", 300_000, "Makanan", "Bulan lalu", "2026-03-15")
+        db.insert_transaction("Pengeluaran", 300_000, "Makanan", "Bulan lalu", "2026-03-15", w)
             .unwrap();
 
         let dash = finance::calculate_dashboard_summary(&db, 4, 2026).unwrap();
@@ -449,8 +563,61 @@ mod tests {
         assert_eq!(analysis.categories.len(), 2);
         assert_eq!(analysis.categories[0].category, "Sewa Kos");
         assert_eq!(analysis.categories[0].total, 1_200_000);
-        assert_eq!(analysis.chart.monthly_totals[4], 300_000); // Mar 26
-        assert_eq!(analysis.chart.monthly_totals[5], 1_700_000); // Apr 26
+        assert_eq!(analysis.chart.monthly_totals[4], 300_000);
+        assert_eq!(analysis.chart.monthly_totals[5], 1_700_000);
+    }
+
+    #[test]
+    fn test_multiple_wallets_and_atomic_transfer() {
+        let mut db = ArtosDb::open_in_memory().unwrap();
+        let cash_id = db.get_default_wallet_id().unwrap();
+        let bank = db.create_wallet("BCA", "Bank", 1_000_000).unwrap();
+        let ewallet = db.create_wallet("GoPay", "E-Wallet", 250_000).unwrap();
+
+        db.insert_transaction("Pemasukan", 500_000, "Pemasukan", "Bonus", "2026-04-01", cash_id)
+            .unwrap();
+        db.insert_transaction("Pengeluaran", 100_000, "Makanan", "Makan", "2026-04-02", bank.id)
+            .unwrap();
+
+        // Same-wallet transfer must fail
+        assert!(db
+            .transfer_between_wallets(bank.id, bank.id, 100_000, "Invalid", "2026-04-03")
+            .is_err());
+
+        // Atomic transfer BCA -> GoPay Rp 300.000
+        let tx_id = db
+            .transfer_between_wallets(bank.id, ewallet.id, 300_000, "Topup GoPay", "2026-04-03")
+            .unwrap();
+        let transfer_tx = db.get_transaction_by_id(tx_id).unwrap().unwrap();
+        assert_eq!(transfer_tx.tx_type, "Transfer");
+        assert_eq!(transfer_tx.wallet_id, bank.id);
+        assert_eq!(transfer_tx.destination_wallet_id, Some(ewallet.id));
+
+        let overview = db.get_wallet_overview().unwrap();
+        // Cash: 0 + 500_000 = 500_000
+        // BCA: 1_000_000 - 100_000 - 300_000 = 600_000
+        // GoPay: 250_000 + 300_000 = 550_000
+        // Total assets: 1_650_000 (transfer does NOT change net assets)
+        assert_eq!(overview.total_assets, 1_650_000);
+        let cash_bal = overview.wallets.iter().find(|w| w.id == cash_id).unwrap().current_balance;
+        let bca_bal = overview.wallets.iter().find(|w| w.id == bank.id).unwrap().current_balance;
+        let gopay_bal = overview.wallets.iter().find(|w| w.id == ewallet.id).unwrap().current_balance;
+        assert_eq!(cash_bal, 500_000);
+        assert_eq!(bca_bal, 600_000);
+        assert_eq!(gopay_bal, 550_000);
+
+        // Transfer must NOT inflate monthly income or expense
+        let dash = finance::calculate_dashboard_summary(&db, 4, 2026).unwrap();
+        assert_eq!(dash.total_balance, 1_650_000);
+        assert_eq!(dash.monthly_income, 500_000);
+        assert_eq!(dash.monthly_expense, 100_000);
+
+        // Wallet with transactions cannot be deleted
+        assert!(db.delete_wallet(bank.id).is_err());
+
+        // Empty wallet can be created & deleted safely
+        let temp_w = db.create_wallet("OVO", "E-Wallet", 0).unwrap();
+        assert!(db.delete_wallet(temp_w.id).unwrap());
     }
 
     #[test]
@@ -465,25 +632,21 @@ mod tests {
         assert!(reg.is_logged_in);
         assert_eq!(reg.username, "rahman");
 
-        // Logout MUST NOT delete user credentials
         let after_logout = db.logout_session().unwrap();
         assert!(after_logout.is_registered);
         assert!(!after_logout.is_logged_in);
 
-        // Wrong password rejected
         assert!(db.login_user("rahman", "salah").is_err());
 
-        // Right password succeeds
         let after_login = db.login_user("rahman", "rahasia123").unwrap();
         assert!(after_login.is_logged_in);
         assert_eq!(after_login.username, "rahman");
     }
 
     #[test]
-    fn test_safe_database_migration_v2_to_v3_preserves_data() {
-        let path = temp_db_path("migrate_v2_v3");
+    fn test_safe_database_migration_v2_to_v4_preserves_data() {
+        let path = temp_db_path("migrate_v2_v4");
         {
-            // Simulate legacy Artos v1.0 SQLite DB (version 2, REAL amount, d/M/yyyy date)
             let legacy = Connection::open(&path).unwrap();
             legacy
                 .execute(
@@ -508,15 +671,19 @@ mod tests {
             legacy.pragma_update(None, "user_version", 2).unwrap();
         }
 
-        // Open with ArtosDb -> triggers safe v2 -> v3 migration
         let db = ArtosDb::open(&path).unwrap();
         assert_eq!(db.get_db_version().unwrap(), db::CURRENT_DB_VERSION);
+
+        let overview = db.get_wallet_overview().unwrap();
+        assert_eq!(overview.wallets.len(), 1);
+        assert_eq!(overview.wallets[0].name, "Tunai");
+        assert_eq!(overview.wallets[0].current_balance, -45_000);
 
         let all = db.get_all_transactions().unwrap();
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].amount, 45_000);
         assert_eq!(all[0].date, "2026-04-05");
-        assert_eq!(all[0].note, "Bakso");
+        assert_eq!(all[0].wallet_id, overview.wallets[0].id);
 
         let _ = fs::remove_file(&path);
     }

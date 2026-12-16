@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import com.java.kalkulatorkeuangan.core.TransactionRepository
+import com.java.kalkulatorkeuangan.core.WalletRepository
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
 import com.java.kalkulatorkeuangan.ui.transaction.TransactionFormScreen
 import com.java.kalkulatorkeuangan.utils.CategoryUtils
@@ -28,6 +29,8 @@ class UpdateTransaksiActivity : AppCompatActivity() {
         }
 
         val transactionRepository = TransactionRepository(this)
+        val walletRepository = WalletRepository(this)
+        val wallets = walletRepository.getWalletOverview().wallets
         val tx = transactionRepository.getTransactionById(transactionId)
         if (tx == null) {
             Toast.makeText(this, "Transaksi tidak ditemukan", Toast.LENGTH_SHORT).show()
@@ -56,6 +59,8 @@ class UpdateTransaksiActivity : AppCompatActivity() {
                 TransactionFormScreen(
                     screenTitle = "Edit Transaksi",
                     isEditMode = true,
+                    wallets = wallets,
+                    initialWalletId = tx.walletId,
                     initialType = initType,
                     initialAmount = tx.amount,
                     initialCategory = initCategory,
@@ -63,9 +68,9 @@ class UpdateTransaksiActivity : AppCompatActivity() {
                     initialYear = initYear,
                     initialMonth0Based = initMonth0,
                     initialDay = initDay,
-                    onSave = { type, amount, category, note, isoDate ->
+                    onSave = { type, amount, category, note, isoDate, walletId ->
                         val ok = transactionRepository.updateTransaction(
-                            transactionId, type, amount, category, note, isoDate
+                            transactionId, type, amount, category, note, isoDate, walletId
                         )
                         if (ok) {
                             Toast.makeText(this@UpdateTransaksiActivity, "Transaksi berhasil diperbarui", Toast.LENGTH_SHORT).show()

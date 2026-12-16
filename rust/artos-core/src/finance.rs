@@ -64,12 +64,15 @@ pub fn calculate_dashboard_summary(
         0
     };
 
+    let wallet_overview = db.get_wallet_overview()?;
+    let total_balance = wallet_overview.total_assets;
+
     let recent_transactions = all.into_iter().take(3).collect();
 
     Ok(DashboardSummary {
         total_income,
         total_expense,
-        total_balance: total_income - total_expense,
+        total_balance,
         monthly_income,
         monthly_expense,
         monthly_balance: monthly_income - monthly_expense,

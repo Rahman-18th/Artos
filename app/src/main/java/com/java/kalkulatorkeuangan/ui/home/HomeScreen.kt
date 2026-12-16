@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -60,7 +62,8 @@ data class HomeUiState(
     val username: String,
     val monthYearLabel: String,
     val fullDateLabel: String,
-    val summary: ArtosModels.DashboardSummary
+    val summary: ArtosModels.DashboardSummary,
+    val wallets: List<ArtosModels.Wallet>
 )
 
 @Composable
@@ -69,6 +72,7 @@ fun HomeScreen(
     onNavigatePengeluaran: () -> Unit,
     onNavigateBudget: () -> Unit,
     onNavigateRiwayat: () -> Unit,
+    onOpenWallets: () -> Unit,
     onAddTransaction: () -> Unit,
     onConfirmLogout: () -> Unit
 ) {
@@ -106,6 +110,13 @@ fun HomeScreen(
                 BalanceHeroCard(
                     summary = uiState.summary,
                     monthYearLabel = uiState.monthYearLabel
+                )
+            }
+
+            item {
+                WalletQuickStrip(
+                    wallets = uiState.wallets,
+                    onManageClick = onOpenWallets
                 )
             }
 
@@ -527,11 +538,91 @@ private fun RecentTransactionsCard(
 }
 
 @Composable
+private fun WalletQuickStrip(
+    wallets: List<ArtosModels.Wallet>,
+    onManageClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(ArtosColors.CardSurface)
+            .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Dompet Saya",
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                color = ArtosColors.TextPrimary
+            )
+            Text(
+                text = "Kelola →",
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
+                color = ArtosColors.PrimaryGreen,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onManageClick)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(wallets, key = { it.id }) { wallet ->
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ArtosColors.Background)
+                        .border(1.dp, ArtosColors.Border, RoundedCornerShape(12.dp))
+                        .clickable(onClick = onManageClick)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = "${wallet.name} · ${wallet.walletType}",
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp,
+                        color = ArtosColors.TextMuted
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = CurrencyUtils.formatRupiah(wallet.currentBalance),
+                        fontFamily = RobotoNumbers,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = if (wallet.currentBalance < 0) ArtosColors.DangerRed else ArtosColors.TextPrimary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun RecentTransactionRow(tx: Transaction) {
     val isIncome = CategoryUtils.TYPE_PEMASUKAN.equals(tx.type, ignoreCase = true)
+    val isTransfer = CategoryUtils.TYPE_TRANSFER.equals(tx.type, ignoreCase = true)
     val title = tx.note.trim().ifEmpty { tx.category.trim().ifEmpty { "Transaksi" } }
     val subtitle = tx.category.trim().ifEmpty { tx.type.trim().ifEmpty { "Transaksi" } }
     val iconRes = CategoryUtils.getTransactionIconRes(tx.category, tx.type)
+    val amountText = if (isTransfer) {
+        "⇄ ${CurrencyUtils.formatRupiah(tx.amount)}"
+    } else {
+        CurrencyUtils.formatSignedTransaction(tx.amount, isIncome)
+    }
+    val amountColor = when {
+        isTransfer -> Color(0xFF0053A4)
+        isIncome -> ArtosColors.PrimaryGreen
+        else -> ArtosColors.DangerRed
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -578,11 +669,11 @@ private fun RecentTransactionRow(tx: Transaction) {
         Spacer(modifier = Modifier.width(8.dp))
 
         Text(
-            text = CurrencyUtils.formatSignedTransaction(tx.amount, isIncome),
+            text = amountText,
             fontFamily = RobotoNumbers,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
-            color = if (isIncome) ArtosColors.PrimaryGreen else ArtosColors.DangerRed
+            color = amountColor
         )
     }
 }

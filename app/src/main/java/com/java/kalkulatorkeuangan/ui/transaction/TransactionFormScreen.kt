@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.R
+import com.java.kalkulatorkeuangan.core.ArtosModels
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
@@ -83,6 +87,8 @@ private val ALL_CATEGORY_TILES = listOf(
 fun TransactionFormScreen(
     screenTitle: String,
     isEditMode: Boolean,
+    wallets: List<ArtosModels.Wallet>,
+    initialWalletId: Long,
     initialType: String,
     initialAmount: Long?,
     initialCategory: String,
@@ -90,13 +96,18 @@ fun TransactionFormScreen(
     initialYear: Int,
     initialMonth0Based: Int,
     initialDay: Int,
-    onSave: (type: String, amount: Long, category: String, note: String, isoDate: String) -> Unit,
+    onSave: (type: String, amount: Long, category: String, note: String, isoDate: String, walletId: Long) -> Unit,
     onCancel: () -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
 
     var selectedType by remember { mutableStateOf(initialType) }
+    var selectedWalletId by remember {
+        mutableLongStateOf(
+            if (initialWalletId > 0L) initialWalletId else (wallets.firstOrNull()?.id ?: 1L)
+        )
+    }
     var nominalText by remember {
         mutableStateOf(if (initialAmount != null && initialAmount > 0) CurrencyUtils.formatPlainNumber(initialAmount) else "")
     }
@@ -227,6 +238,52 @@ fun TransactionFormScreen(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+
+        // Wallet Selector
+        if (wallets.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ArtosColors.CardSurface)
+                    .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = "Dompet",
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    color = ArtosColors.TextMuted
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(wallets, key = { it.id }) { wallet ->
+                        val active = wallet.id == selectedWalletId
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (active) ArtosColors.PrimaryGreen else ArtosColors.Background)
+                                .border(
+                                    1.dp,
+                                    if (active) ArtosColors.PrimaryGreen else ArtosColors.Border,
+                                    RoundedCornerShape(50)
+                                )
+                                .clickable { selectedWalletId = wallet.id }
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = wallet.name,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 12.sp,
+                                color = if (active) Color.White else ArtosColors.TextPrimary
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // Date Selector
@@ -439,7 +496,7 @@ fun TransactionFormScreen(
                         return@Button
                     }
                     val isoDate = DateUtils.toIsoDate(year, month0 + 1, day)
-                    onSave(selectedType, amount, selectedCategory, noteText.trim(), isoDate)
+                    onSave(selectedType, amount, selectedCategory, noteText.trim(), isoDate, selectedWalletId)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = ArtosColors.PrimaryGreen),
                 shape = RoundedCornerShape(14.dp),

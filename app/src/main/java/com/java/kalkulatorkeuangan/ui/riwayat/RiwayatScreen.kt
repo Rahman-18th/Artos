@@ -49,6 +49,7 @@ import com.java.kalkulatorkeuangan.utils.DateUtils
 private val RIWAYAT_FILTER_CHIPS = listOf(
     "Semua",
     "Pemasukan",
+    "Transfer",
     "Makanan",
     "Camilan",
     "Belanja",
@@ -231,9 +232,20 @@ private fun RiwayatTransactionCard(
     onClick: () -> Unit
 ) {
     val isIncome = CategoryUtils.TYPE_PEMASUKAN.equals(transaction.type, ignoreCase = true)
+    val isTransfer = CategoryUtils.TYPE_TRANSFER.equals(transaction.type, ignoreCase = true)
     val category = transaction.category.trim().ifEmpty { CategoryUtils.CATEGORY_LAINNYA }
     val note = transaction.note.trim().ifEmpty { category }
     val iconRes = CategoryUtils.getTransactionIconRes(category, transaction.type)
+    val amountText = if (isTransfer) {
+        "⇄ ${CurrencyUtils.formatRupiah(transaction.amount)}"
+    } else {
+        CurrencyUtils.formatSignedTransaction(transaction.amount, isIncome)
+    }
+    val amountColor = when {
+        isTransfer -> Color(0xFF0053A4)
+        isIncome -> ArtosColors.PrimaryGreen
+        else -> ArtosColors.DangerRed
+    }
 
     Row(
         modifier = Modifier
@@ -281,11 +293,11 @@ private fun RiwayatTransactionCard(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = CurrencyUtils.formatSignedTransaction(transaction.amount, isIncome),
+            text = amountText,
             fontFamily = RobotoNumbers,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
-            color = if (isIncome) ArtosColors.PrimaryGreen else ArtosColors.DangerRed
+            color = amountColor
         )
     }
 }

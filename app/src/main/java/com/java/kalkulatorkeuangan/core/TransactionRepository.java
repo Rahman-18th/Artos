@@ -26,13 +26,25 @@ public class TransactionRepository {
             String note,
             String date
     ) {
+        return insertTransaction(type, amount, category, note, date, 0L);
+    }
+
+    public boolean insertTransaction(
+            String type,
+            long amount,
+            String category,
+            String note,
+            String date,
+            long walletId
+    ) {
         String raw = ArtosCoreBridge.nativeInsertTransaction(
                 dbPath,
                 safe(type),
                 amount,
                 safe(category),
                 safe(note),
-                safe(date)
+                safe(date),
+                walletId
         );
         return isOk(raw);
     }
@@ -45,6 +57,18 @@ public class TransactionRepository {
             String note,
             String date
     ) {
+        return updateTransaction(id, type, amount, category, note, date, 0L);
+    }
+
+    public boolean updateTransaction(
+            int id,
+            String type,
+            long amount,
+            String category,
+            String note,
+            String date,
+            long walletId
+    ) {
         String raw = ArtosCoreBridge.nativeUpdateTransaction(
                 dbPath,
                 id,
@@ -52,7 +76,8 @@ public class TransactionRepository {
                 amount,
                 safe(category),
                 safe(note),
-                safe(date)
+                safe(date),
+                walletId
         );
         try {
             JSONObject obj = new JSONObject(raw);
@@ -188,13 +213,18 @@ public class TransactionRepository {
     }
 
     private Transaction parseTransaction(JSONObject o) {
+        Long destWalletId = o.isNull("destination_wallet_id")
+                ? null
+                : o.optLong("destination_wallet_id");
         return new Transaction(
                 o.optInt("id", 0),
                 o.optString("type", ""),
                 o.optLong("amount", 0),
                 o.optString("category", ""),
                 o.optString("note", ""),
-                o.optString("date", "")
+                o.optString("date", ""),
+                o.optLong("wallet_id", 1L),
+                destWalletId
         );
     }
 

@@ -14,6 +14,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.java.kalkulatorkeuangan.core.BudgetRepository
 import com.java.kalkulatorkeuangan.core.TransactionRepository
+import com.java.kalkulatorkeuangan.core.WalletRepository
 import com.java.kalkulatorkeuangan.ui.home.HomeScreen
 import com.java.kalkulatorkeuangan.ui.home.HomeUiState
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
@@ -25,6 +26,7 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var session: SessionManager
     private lateinit var transactionRepository: TransactionRepository
     private lateinit var budgetRepository: BudgetRepository
+    private lateinit var walletRepository: WalletRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +43,7 @@ class HomeActivity : AppCompatActivity() {
 
         transactionRepository = TransactionRepository(this)
         budgetRepository = BudgetRepository(this)
+        walletRepository = WalletRepository(this)
 
         setContent {
             ArtosTheme {
@@ -64,6 +67,9 @@ class HomeActivity : AppCompatActivity() {
                     onNavigatePengeluaran = { openBottomNavActivity(PengeluaranActivity::class.java) },
                     onNavigateBudget = { openBottomNavActivity(BudgetActivity::class.java) },
                     onNavigateRiwayat = { openBottomNavActivity(RiwayatActivity::class.java) },
+                    onOpenWallets = {
+                        startActivity(Intent(applicationContext, WalletActivity::class.java))
+                    },
                     onAddTransaction = {
                         startActivity(Intent(applicationContext, TambahTransaksiActivity::class.java))
                     },
@@ -88,12 +94,14 @@ class HomeActivity : AppCompatActivity() {
         // Ensure legacy budget preferences are migrated before reading dashboard summary
         budgetRepository.getBudgetSummary(currentMonth, currentYear)
         val summary = transactionRepository.getDashboardSummary(currentMonth, currentYear)
+        val wallets = walletRepository.getWalletOverview().wallets
 
         return HomeUiState(
             username = session.username,
             monthYearLabel = DateUtils.formatIndonesianMonthYear(currentDate),
             fullDateLabel = DateUtils.formatFullDate(currentDate),
-            summary = summary
+            summary = summary,
+            wallets = wallets
         )
     }
 

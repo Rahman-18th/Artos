@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+fn default_wallet_id() -> i64 {
+    1
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Transaction {
     pub id: i64,
@@ -9,6 +13,27 @@ pub struct Transaction {
     pub category: String,
     pub note: String,
     pub date: String,
+    #[serde(default = "default_wallet_id")]
+    pub wallet_id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub destination_wallet_id: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Wallet {
+    pub id: i64,
+    pub name: String,
+    pub wallet_type: String,
+    pub initial_balance: i64,
+    pub current_balance: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WalletOverview {
+    pub total_assets: i64,
+    pub wallets: Vec<Wallet>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

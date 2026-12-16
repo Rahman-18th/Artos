@@ -7,6 +7,7 @@ import java.util.Locale;
 public final class CategoryUtils {
     public static final String TYPE_PEMASUKAN = "Pemasukan";
     public static final String TYPE_PENGELUARAN = "Pengeluaran";
+    public static final String TYPE_TRANSFER = "Transfer";
     public static final String CATEGORY_PEMASUKAN = "Pemasukan";
     public static final String CATEGORY_MAKANAN = "Makanan";
     public static final String CATEGORY_LAINNYA = "Lainnya";

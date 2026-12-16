@@ -1,12 +1,14 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::auth::{hash_password, verify_password};
-use crate::models::{AuthSession, Budget, Transaction};
+use crate::models::{AuthSession, Budget, Transaction, Wallet, WalletOverview};
 use crate::utils::{
-    normalize_category, normalize_date, now_iso_utc, validate_transaction, DEFAULT_BUDGET_AMOUNT,
+    normalize_category, normalize_date, normalize_wallet_type, now_iso_utc, validate_transaction,
+    DEFAULT_BUDGET_AMOUNT, DEFAULT_WALLET_NAME, DEFAULT_WALLET_TYPE, TYPE_PEMASUKAN,
+    TYPE_PENGELUARAN, TYPE_TRANSFER,
 };
 
-pub const CURRENT_DB_VERSION: i32 = 3;
+pub const CURRENT_DB_VERSION: i32 = 4;
 
 pub struct ArtosDb {
     conn: Connection,
@@ -29,7 +31,7 @@ impl ArtosDb {
         Ok(db)
     }
 
-    /// Safe schema migration up to v3 without ever dropping user data.
+    /// Safe incremental schema migration up to v4 without ever dropping user data.
     pub fn migrate(&mut self) -> Result<(), String> {
         let version: i32 = self
             .conn
@@ -40,12 +42,23 @@ impl ArtosDb {
             return Ok(());
         }
 
+        if version < 3 {
+            self.migrate_to_v3()?;
+        }
+
+        if version < 4 {
+            self.migrate_to_v4()?;
+        }
+
+        Ok(())
+    }
+
+    fn migrate_to_v3(&mut self) -> Result<(), String> {
         let tx = self
             .conn
             .transaction()
-            .map_err(|e| format!("Gagal memulai transaksi migrasi: {}", e))?;
+            .map_err(|e| format!("Gagal memulai transaksi migrasi v3: {}", e))?;
 
-        // 1. Check whether legacy `transactions` table already exists
         let has_transactions: bool = tx
             .query_row(
                 "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='transactions')",
@@ -68,7 +81,6 @@ impl ArtosDb {
             )
             .map_err(|e| format!("Gagal membuat tabel transactions: {}", e))?;
         } else {
-            // Migrate existing rows safely: REAL -> INTEGER (rounded) and d/M/yyyy -> YYYY-MM-DD
             let mut existing_rows: Vec<(i64, String, i64, String, String, String)> = Vec::new();
             {
                 let mut stmt = tx
@@ -124,7 +136,6 @@ impl ArtosDb {
                 .map_err(|e| format!("Gagal rename transactions_v3: {}", e))?;
         }
 
-        // 2. Create `budgets` table
         tx.execute(
             "CREATE TABLE IF NOT EXISTS budgets (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -139,7 +150,6 @@ impl ArtosDb {
         )
         .map_err(|e| format!("Gagal membuat tabel budgets: {}", e))?;
 
-        // 3. Create `users` & `sessions` tables (separated credentials from session state)
         tx.execute(
             "CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -164,11 +174,96 @@ impl ArtosDb {
         )
         .map_err(|e| format!("Gagal membuat tabel sessions: {}", e))?;
 
-        tx.pragma_update(None, "user_version", CURRENT_DB_VERSION)
-            .map_err(|e| format!("Gagal memperbarui user_version: {}", e))?;
+        tx.pragma_update(None, "user_version", 3)
+            .map_err(|e| format!("Gagal memperbarui user_version ke 3: {}", e))?;
 
         tx.commit()
-            .map_err(|e| format!("Gagal commit migrasi database: {}", e))?;
+            .map_err(|e| format!("Gagal commit migrasi v3: {}", e))?;
+
+        Ok(())
+    }
+
+    fn migrate_to_v4(&mut self) -> Result<(), String> {
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("Gagal memulai transaksi migrasi v4: {}", e))?;
+
+        tx.execute(
+            "CREATE TABLE IF NOT EXISTS wallets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                wallet_type TEXT NOT NULL DEFAULT 'Cash',
+                initial_balance INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )",
+            [],
+        )
+        .map_err(|e| format!("Gagal membuat tabel wallets: {}", e))?;
+
+        let wallet_count: i64 = tx
+            .query_row("SELECT COUNT(*) FROM wallets", [], |row| row.get(0))
+            .map_err(|e| format!("Gagal mengecek jumlah wallet: {}", e))?;
+
+        let default_wallet_id: i64 = if wallet_count == 0 {
+            let now = now_iso_utc();
+            tx.execute(
+                "INSERT INTO wallets (name, wallet_type, initial_balance, created_at, updated_at)
+                 VALUES (?1, ?2, 0, ?3, ?4)",
+                params![DEFAULT_WALLET_NAME, DEFAULT_WALLET_TYPE, now, now],
+            )
+            .map_err(|e| format!("Gagal membuat wallet default: {}", e))?;
+            tx.last_insert_rowid()
+        } else {
+            tx.query_row("SELECT id FROM wallets ORDER BY id ASC LIMIT 1", [], |row| {
+                row.get(0)
+            })
+            .map_err(|e| format!("Gagal membaca default wallet id: {}", e))?
+        };
+
+        // Check existing columns in `transactions`
+        let mut has_wallet_id = false;
+        let mut has_dest_wallet_id = false;
+        {
+            let mut stmt = tx
+                .prepare("PRAGMA table_info(transactions)")
+                .map_err(|e| format!("Gagal membaca schema transactions: {}", e))?;
+            let cols = stmt
+                .query_map([], |row| row.get::<_, String>(1))
+                .map_err(|e| format!("Gagal iterasi kolom transactions: {}", e))?;
+            for c in cols {
+                let name = c.map_err(|e| format!("Gagal membaca nama kolom: {}", e))?;
+                if name == "wallet_id" {
+                    has_wallet_id = true;
+                } else if name == "destination_wallet_id" {
+                    has_dest_wallet_id = true;
+                }
+            }
+        }
+
+        if !has_wallet_id {
+            let sql = format!(
+                "ALTER TABLE transactions ADD COLUMN wallet_id INTEGER NOT NULL DEFAULT {}",
+                default_wallet_id
+            );
+            tx.execute(&sql, [])
+                .map_err(|e| format!("Gagal menambah kolom wallet_id: {}", e))?;
+        }
+
+        if !has_dest_wallet_id {
+            tx.execute(
+                "ALTER TABLE transactions ADD COLUMN destination_wallet_id INTEGER",
+                [],
+            )
+            .map_err(|e| format!("Gagal menambah kolom destination_wallet_id: {}", e))?;
+        }
+
+        tx.pragma_update(None, "user_version", CURRENT_DB_VERSION)
+            .map_err(|e| format!("Gagal memperbarui user_version ke 4: {}", e))?;
+
+        tx.commit()
+            .map_err(|e| format!("Gagal commit migrasi v4: {}", e))?;
 
         Ok(())
     }
@@ -177,6 +272,283 @@ impl ArtosDb {
         self.conn
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .map_err(|e| format!("Gagal membaca user_version: {}", e))
+    }
+
+    // ==================== WALLETS ====================
+
+    pub fn get_default_wallet_id(&self) -> Result<i64, String> {
+        let existing: Option<i64> = self
+            .conn
+            .query_row("SELECT id FROM wallets ORDER BY id ASC LIMIT 1", [], |row| {
+                row.get(0)
+            })
+            .optional()
+            .map_err(|e| format!("Gagal membaca wallet default: {}", e))?;
+
+        if let Some(id) = existing {
+            return Ok(id);
+        }
+
+        let now = now_iso_utc();
+        self.conn
+            .execute(
+                "INSERT INTO wallets (name, wallet_type, initial_balance, created_at, updated_at)
+                 VALUES (?1, ?2, 0, ?3, ?4)",
+                params![DEFAULT_WALLET_NAME, DEFAULT_WALLET_TYPE, now, now],
+            )
+            .map_err(|e| format!("Gagal membuat wallet default: {}", e))?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    fn resolve_wallet_id(&self, requested_wallet_id: i64) -> Result<i64, String> {
+        if requested_wallet_id <= 0 {
+            return self.get_default_wallet_id();
+        }
+        let exists: bool = self
+            .conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM wallets WHERE id = ?1)",
+                params![requested_wallet_id],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Gagal memverifikasi wallet: {}", e))?;
+        if !exists {
+            return Err("Wallet tidak ditemukan".to_string());
+        }
+        Ok(requested_wallet_id)
+    }
+
+    pub fn create_wallet(
+        &self,
+        name: &str,
+        wallet_type: &str,
+        initial_balance: i64,
+    ) -> Result<Wallet, String> {
+        let clean_name = name.trim();
+        if clean_name.is_empty() {
+            return Err("Nama wallet wajib diisi".to_string());
+        }
+        let norm_type = normalize_wallet_type(wallet_type);
+        let now = now_iso_utc();
+
+        self.conn
+            .execute(
+                "INSERT INTO wallets (name, wallet_type, initial_balance, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![clean_name, norm_type, initial_balance, now, now],
+            )
+            .map_err(|e| format!("Gagal membuat wallet (pastikan nama belum dipakai): {}", e))?;
+
+        let id = self.conn.last_insert_rowid();
+        self.get_wallet_by_id(id)?
+            .ok_or_else(|| "Gagal membaca wallet setelah dibuat".to_string())
+    }
+
+    pub fn update_wallet(
+        &self,
+        id: i64,
+        name: &str,
+        wallet_type: &str,
+        initial_balance: i64,
+    ) -> Result<Wallet, String> {
+        if id <= 0 {
+            return Err("ID wallet tidak valid".to_string());
+        }
+        let clean_name = name.trim();
+        if clean_name.is_empty() {
+            return Err("Nama wallet wajib diisi".to_string());
+        }
+        let norm_type = normalize_wallet_type(wallet_type);
+        let now = now_iso_utc();
+
+        let affected = self
+            .conn
+            .execute(
+                "UPDATE wallets
+                 SET name = ?1, wallet_type = ?2, initial_balance = ?3, updated_at = ?4
+                 WHERE id = ?5",
+                params![clean_name, norm_type, initial_balance, now, id],
+            )
+            .map_err(|e| format!("Gagal memperbarui wallet: {}", e))?;
+
+        if affected == 0 {
+            return Err("Wallet tidak ditemukan".to_string());
+        }
+
+        self.get_wallet_by_id(id)?
+            .ok_or_else(|| "Gagal membaca wallet setelah diperbarui".to_string())
+    }
+
+    pub fn delete_wallet(&self, id: i64) -> Result<bool, String> {
+        if id <= 0 {
+            return Err("ID wallet tidak valid".to_string());
+        }
+
+        let total_wallets: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM wallets", [], |row| row.get(0))
+            .map_err(|e| format!("Gagal mengecek jumlah wallet: {}", e))?;
+        if total_wallets <= 1 {
+            return Err("Minimal harus ada 1 wallet aktif".to_string());
+        }
+
+        let tx_count: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM transactions WHERE wallet_id = ?1 OR destination_wallet_id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Gagal mengecek transaksi wallet: {}", e))?;
+        if tx_count > 0 {
+            return Err("Wallet masih memiliki riwayat transaksi dan tidak bisa dihapus".to_string());
+        }
+
+        let affected = self
+            .conn
+            .execute("DELETE FROM wallets WHERE id = ?1", params![id])
+            .map_err(|e| format!("Gagal menghapus wallet: {}", e))?;
+        Ok(affected > 0)
+    }
+
+    pub fn get_wallet_by_id(&self, id: i64) -> Result<Option<Wallet>, String> {
+        let overview = self.get_wallet_overview()?;
+        Ok(overview.wallets.into_iter().find(|w| w.id == id))
+    }
+
+    pub fn get_wallet_overview(&self) -> Result<WalletOverview, String> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT id, name, wallet_type, initial_balance, created_at, updated_at
+                 FROM wallets
+                 ORDER BY id ASC",
+            )
+            .map_err(|e| format!("Gagal menyiapkan query wallets: {}", e))?;
+
+        let raw_wallets: Vec<(i64, String, String, i64, String, String)> = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                ))
+            })
+            .map_err(|e| format!("Gagal membaca daftar wallets: {}", e))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("Gagal parsing wallet: {}", e))?;
+
+        let all_tx = self.get_all_transactions()?;
+        let mut wallets = Vec::with_capacity(raw_wallets.len());
+        let mut total_assets: i64 = 0;
+
+        for (id, name, wallet_type, initial_balance, created_at, updated_at) in raw_wallets {
+            let mut balance = initial_balance;
+            for tx in &all_tx {
+                if tx.tx_type.eq_ignore_ascii_case(TYPE_PEMASUKAN) && tx.wallet_id == id {
+                    balance += tx.amount;
+                } else if tx.tx_type.eq_ignore_ascii_case(TYPE_PENGELUARAN) && tx.wallet_id == id {
+                    balance -= tx.amount;
+                } else if tx.tx_type.eq_ignore_ascii_case(TYPE_TRANSFER) {
+                    if tx.wallet_id == id {
+                        balance -= tx.amount;
+                    }
+                    if tx.destination_wallet_id == Some(id) {
+                        balance += tx.amount;
+                    }
+                }
+            }
+            total_assets += balance;
+            wallets.push(Wallet {
+                id,
+                name,
+                wallet_type,
+                initial_balance,
+                current_balance: balance,
+                created_at,
+                updated_at,
+            });
+        }
+
+        Ok(WalletOverview {
+            total_assets,
+            wallets,
+        })
+    }
+
+    /// Atomic transfer between two distinct wallets inside a single SQLite transaction.
+    pub fn transfer_between_wallets(
+        &mut self,
+        source_wallet_id: i64,
+        destination_wallet_id: i64,
+        amount: i64,
+        note: &str,
+        date: &str,
+    ) -> Result<i64, String> {
+        if source_wallet_id <= 0 || destination_wallet_id <= 0 {
+            return Err("Pilih wallet asal dan wallet tujuan".to_string());
+        }
+        if source_wallet_id == destination_wallet_id {
+            return Err("Wallet asal dan tujuan tidak boleh sama".to_string());
+        }
+        if amount <= 0 {
+            return Err("Nominal transfer harus lebih dari 0".to_string());
+        }
+        let norm_date = normalize_date(date)?;
+
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("Gagal memulai transaksi transfer: {}", e))?;
+
+        let src_name: Option<String> = tx
+            .query_row(
+                "SELECT name FROM wallets WHERE id = ?1",
+                params![source_wallet_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("Gagal memverifikasi wallet asal: {}", e))?;
+        let src_name = src_name.ok_or_else(|| "Wallet asal tidak ditemukan".to_string())?;
+
+        let dst_name: Option<String> = tx
+            .query_row(
+                "SELECT name FROM wallets WHERE id = ?1",
+                params![destination_wallet_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("Gagal memverifikasi wallet tujuan: {}", e))?;
+        let dst_name = dst_name.ok_or_else(|| "Wallet tujuan tidak ditemukan".to_string())?;
+
+        let final_note = if note.trim().is_empty() {
+            format!("Transfer {} → {}", src_name, dst_name)
+        } else {
+            note.trim().to_string()
+        };
+
+        tx.execute(
+            "INSERT INTO transactions (type, amount, category, note, date, wallet_id, destination_wallet_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                TYPE_TRANSFER,
+                amount,
+                TYPE_TRANSFER,
+                final_note,
+                norm_date,
+                source_wallet_id,
+                destination_wallet_id
+            ],
+        )
+        .map_err(|e| format!("Gagal menyimpan transaksi transfer: {}", e))?;
+
+        let id = tx.last_insert_rowid();
+        tx.commit()
+            .map_err(|e| format!("Gagal commit transaksi transfer: {}", e))?;
+        Ok(id)
     }
 
     // ==================== TRANSACTIONS ====================
@@ -188,16 +560,25 @@ impl ArtosDb {
         category: &str,
         note: &str,
         date: &str,
+        wallet_id: i64,
     ) -> Result<i64, String> {
         let (norm_type, norm_amount, norm_category, norm_date) =
             validate_transaction(tx_type, amount, category, date)?;
+        let resolved_wallet_id = self.resolve_wallet_id(wallet_id)?;
         let clean_note = note.trim();
 
         self.conn
             .execute(
-                "INSERT INTO transactions (type, amount, category, note, date)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![norm_type, norm_amount, norm_category, clean_note, norm_date],
+                "INSERT INTO transactions (type, amount, category, note, date, wallet_id, destination_wallet_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)",
+                params![
+                    norm_type,
+                    norm_amount,
+                    norm_category,
+                    clean_note,
+                    norm_date,
+                    resolved_wallet_id
+                ],
             )
             .map_err(|e| format!("Gagal menyimpan transaksi: {}", e))?;
 
@@ -212,21 +593,31 @@ impl ArtosDb {
         category: &str,
         note: &str,
         date: &str,
+        wallet_id: i64,
     ) -> Result<bool, String> {
         if id <= 0 {
             return Err("ID transaksi tidak valid".to_string());
         }
         let (norm_type, norm_amount, norm_category, norm_date) =
             validate_transaction(tx_type, amount, category, date)?;
+        let resolved_wallet_id = self.resolve_wallet_id(wallet_id)?;
         let clean_note = note.trim();
 
         let affected = self
             .conn
             .execute(
                 "UPDATE transactions
-                 SET type = ?1, amount = ?2, category = ?3, note = ?4, date = ?5
-                 WHERE id = ?6",
-                params![norm_type, norm_amount, norm_category, clean_note, norm_date, id],
+                 SET type = ?1, amount = ?2, category = ?3, note = ?4, date = ?5, wallet_id = ?6
+                 WHERE id = ?7",
+                params![
+                    norm_type,
+                    norm_amount,
+                    norm_category,
+                    clean_note,
+                    norm_date,
+                    resolved_wallet_id,
+                    id
+                ],
             )
             .map_err(|e| format!("Gagal memperbarui transaksi: {}", e))?;
 
@@ -247,7 +638,8 @@ impl ArtosDb {
     pub fn get_transaction_by_id(&self, id: i64) -> Result<Option<Transaction>, String> {
         self.conn
             .query_row(
-                "SELECT id, type, amount, category, note, date FROM transactions WHERE id = ?1",
+                "SELECT id, type, amount, category, note, date, wallet_id, destination_wallet_id
+                 FROM transactions WHERE id = ?1",
                 params![id],
                 |row| {
                     Ok(Transaction {
@@ -257,6 +649,8 @@ impl ArtosDb {
                         category: row.get(3)?,
                         note: row.get(4)?,
                         date: row.get(5)?,
+                        wallet_id: row.get(6)?,
+                        destination_wallet_id: row.get(7)?,
                     })
                 },
             )
@@ -268,7 +662,7 @@ impl ArtosDb {
         let mut stmt = self
             .conn
             .prepare(
-                "SELECT id, type, amount, category, note, date
+                "SELECT id, type, amount, category, note, date, wallet_id, destination_wallet_id
                  FROM transactions
                  ORDER BY date DESC, id DESC",
             )
@@ -283,6 +677,8 @@ impl ArtosDb {
                     category: row.get(3)?,
                     note: row.get(4)?,
                     date: row.get(5)?,
+                    wallet_id: row.get(6)?,
+                    destination_wallet_id: row.get(7)?,
                 })
             })
             .map_err(|e| format!("Gagal membaca daftar transaksi: {}", e))?;
@@ -352,7 +748,6 @@ impl ArtosDb {
             .map_err(|e| format!("Gagal membaca budget: {}", e))
     }
 
-    /// Returns budget amount for (month, year), falling back to latest configured budget or default.
     pub fn get_effective_budget_amount(&self, month: i32, year: i32) -> Result<i64, String> {
         if let Some(exact) = self.get_budget_record(month, year)? {
             return Ok(exact.amount);
@@ -401,7 +796,6 @@ impl ArtosDb {
         Ok(list)
     }
 
-    /// One-time migration from legacy Android SharedPreferences (`BudgetPrefs`) into SQLite.
     pub fn migrate_legacy_budget(&self, month: i32, year: i32, legacy_amount: i64) -> Result<bool, String> {
         if legacy_amount <= 0 {
             return Ok(false);
@@ -522,13 +916,11 @@ impl ArtosDb {
         self.get_auth_session()
     }
 
-    /// Logout ONLY clears session state; user credentials remain intact!
     pub fn logout_session(&self) -> Result<AuthSession, String> {
         self.set_session_state(None, false)?;
         self.get_auth_session()
     }
 
-    /// Migrates legacy plain-text SharedPreferences credentials into hashed SQLite user once.
     pub fn migrate_legacy_user(
         &self,
         username: &str,

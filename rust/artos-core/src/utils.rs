@@ -4,7 +4,10 @@ use crate::models::CategoryInfo;
 
 pub const TYPE_PEMASUKAN: &str = "Pemasukan";
 pub const TYPE_PENGELUARAN: &str = "Pengeluaran";
+pub const TYPE_TRANSFER: &str = "Transfer";
 pub const DEFAULT_BUDGET_AMOUNT: i64 = 5_000_000;
+pub const DEFAULT_WALLET_NAME: &str = "Tunai";
+pub const DEFAULT_WALLET_TYPE: &str = "Cash";
 
 pub const EXPENSE_CATEGORIES: &[&str] = &[
     "Makanan",
@@ -36,7 +39,6 @@ pub fn parse_date(raw: &str) -> Option<NaiveDate> {
         return Some(d);
     }
 
-    // Legacy format: d/M/yyyy (e.g. "5/4/2026" or "05/04/2026")
     let parts: Vec<&str> = trimmed.split('/').collect();
     if parts.len() == 3 {
         let day: u32 = parts[0].trim().parse().ok()?;
@@ -68,6 +70,8 @@ pub fn normalize_transaction_type(tx_type: &str) -> Result<String, String> {
         Ok(TYPE_PEMASUKAN.to_string())
     } else if trimmed.eq_ignore_ascii_case(TYPE_PENGELUARAN) {
         Ok(TYPE_PENGELUARAN.to_string())
+    } else if trimmed.eq_ignore_ascii_case(TYPE_TRANSFER) {
+        Ok(TYPE_TRANSFER.to_string())
     } else {
         Err(format!("Tipe transaksi tidak valid: '{}'", tx_type))
     }
@@ -78,6 +82,9 @@ pub fn normalize_category(category: &str, tx_type: &str) -> String {
     if tx_type.eq_ignore_ascii_case(TYPE_PEMASUKAN) {
         return TYPE_PEMASUKAN.to_string();
     }
+    if tx_type.eq_ignore_ascii_case(TYPE_TRANSFER) {
+        return TYPE_TRANSFER.to_string();
+    }
     if trimmed.is_empty() {
         return "Lainnya".to_string();
     }
@@ -87,6 +94,21 @@ pub fn normalize_category(category: &str, tx_type: &str) -> String {
         }
     }
     trimmed.to_string()
+}
+
+pub fn normalize_wallet_type(wallet_type: &str) -> String {
+    let trimmed = wallet_type.trim();
+    if trimmed.eq_ignore_ascii_case("cash") || trimmed.eq_ignore_ascii_case("tunai") {
+        "Cash".to_string()
+    } else if trimmed.eq_ignore_ascii_case("bank") {
+        "Bank".to_string()
+    } else if trimmed.eq_ignore_ascii_case("e-wallet") || trimmed.eq_ignore_ascii_case("ewallet") {
+        "E-Wallet".to_string()
+    } else if trimmed.is_empty() {
+        DEFAULT_WALLET_TYPE.to_string()
+    } else {
+        trimmed.to_string()
+    }
 }
 
 pub fn validate_transaction(

@@ -31,7 +31,8 @@ public final class ArtosCoreBridge {
             long amount,
             String category,
             String note,
-            String date
+            String date,
+            long walletId
     );
 
     public static native String nativeUpdateTransaction(
@@ -41,7 +42,8 @@ public final class ArtosCoreBridge {
             long amount,
             String category,
             String note,
-            String date
+            String date,
+            long walletId
     );
 
     public static native String nativeDeleteTransaction(String dbPath, long id);
@@ -70,6 +72,34 @@ public final class ArtosCoreBridge {
     );
 
     public static native String nativeGetExpenseAnalysis(String dbPath, int month, int year);
+
+    public static native String nativeGetWalletOverview(String dbPath);
+
+    public static native String nativeCreateWallet(
+            String dbPath,
+            String name,
+            String walletType,
+            long initialBalance
+    );
+
+    public static native String nativeUpdateWallet(
+            String dbPath,
+            long id,
+            String name,
+            String walletType,
+            long initialBalance
+    );
+
+    public static native String nativeDeleteWallet(String dbPath, long id);
+
+    public static native String nativeTransferBetweenWallets(
+            String dbPath,
+            long sourceWalletId,
+            long destinationWalletId,
+            long amount,
+            String note,
+            String date
+    );
 
     public static native String nativeGetAuthSession(String dbPath);
 

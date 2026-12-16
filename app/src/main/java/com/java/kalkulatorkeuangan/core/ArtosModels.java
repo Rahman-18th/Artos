@@ -8,6 +8,48 @@ public final class ArtosModels {
     private ArtosModels() {
     }
 
+    public static final class Wallet {
+        public final long id;
+        public final String name;
+        public final String walletType;
+        public final long initialBalance;
+        public final long currentBalance;
+
+        public Wallet(
+                long id,
+                String name,
+                String walletType,
+                long initialBalance,
+                long currentBalance
+        ) {
+            this.id = id;
+            this.name = name;
+            this.walletType = walletType;
+            this.initialBalance = initialBalance;
+            this.currentBalance = currentBalance;
+        }
+    }
+
+    public static final class WalletOverview {
+        public final long totalAssets;
+        public final List<Wallet> wallets;
+
+        public WalletOverview(long totalAssets, List<Wallet> wallets) {
+            this.totalAssets = totalAssets;
+            this.wallets = wallets;
+        }
+    }
+
+    public static final class ActionResult {
+        public final boolean success;
+        public final String errorMessage;
+
+        public ActionResult(boolean success, String errorMessage) {
+            this.success = success;
+            this.errorMessage = errorMessage == null ? "" : errorMessage;
+        }
+    }
+
     public static final class DashboardSummary {
         public final long totalIncome;
         public final long totalExpense;
