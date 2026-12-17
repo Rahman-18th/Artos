@@ -130,6 +130,42 @@ pub struct ExpenseAnalysisResponse {
     pub categories: Vec<CategorySummary>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FinancialInsights {
+    pub month: i32,
+    pub year: i32,
+    pub current_expense: i64,
+    pub prev_month_expense: i64,
+    pub spending_change_percent: f64,
+    pub spending_trend: String, // "up" | "down" | "stable"
+    pub current_income: i64,
+    pub prev_month_income: i64,
+    pub income_change_percent: f64,
+    pub largest_expense_category: String,
+    pub largest_expense_amount: i64,
+    pub daily_spending_average: i64,
+    pub saving_rate_percent: f64,
+    pub budget_consumption_percent: f64,
+    pub highest_spending_date: String,
+    pub highest_spending_amount: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RecurringTransaction {
+    pub id: i64,
+    #[serde(rename = "type")]
+    pub tx_type: String,
+    pub amount: i64,
+    pub category: String,
+    pub note: String,
+    pub wallet_id: i64,
+    pub frequency: String, // "daily" | "weekly" | "monthly"
+    pub next_due_date: String,
+    pub is_active: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CategoryInfo {
     pub name: String,

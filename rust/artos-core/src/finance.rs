@@ -1,10 +1,11 @@
+use chrono::{Datelike, NaiveDate};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use crate::db::ArtosDb;
 use crate::models::{
     BudgetSummary, CategoryBudgetItem, CategorySummary, DashboardSummary, ExpenseAnalysisResponse,
-    SixMonthChart, Transaction,
+    FinancialInsights, SixMonthChart, Transaction,
 };
 use crate::utils::{
     is_same_month_year, normalize_category, parse_date, short_indonesian_month, TYPE_PEMASUKAN,
@@ -270,6 +271,132 @@ pub fn calculate_expense_analysis(
         },
         categories,
     })
+}
+
+pub fn calculate_financial_insights(
+    db: &ArtosDb,
+    month: i32,
+    year: i32,
+) -> Result<FinancialInsights, String> {
+    let all = db.get_all_transactions()?;
+    let (prev_month, prev_year) = if month == 1 {
+        (12, year - 1)
+    } else {
+        (month - 1, year)
+    };
+
+    let mut current_expense: i64 = 0;
+    let mut prev_month_expense: i64 = 0;
+    let mut current_income: i64 = 0;
+    let mut prev_month_income: i64 = 0;
+    let mut cat_totals: HashMap<String, i64> = HashMap::new();
+    let mut daily_totals: HashMap<String, i64> = HashMap::new();
+
+    for tx in &all {
+        let in_current = is_same_month_year(&tx.date, month, year);
+        let in_prev = is_same_month_year(&tx.date, prev_month, prev_year);
+
+        if tx.tx_type.eq_ignore_ascii_case(TYPE_PENGELUARAN) {
+            if in_current {
+                current_expense += tx.amount;
+                let cat = normalize_category(&tx.category, &tx.tx_type);
+                *cat_totals.entry(cat).or_insert(0) += tx.amount;
+                *daily_totals.entry(tx.date.clone()).or_insert(0) += tx.amount;
+            } else if in_prev {
+                prev_month_expense += tx.amount;
+            }
+        } else if tx.tx_type.eq_ignore_ascii_case(TYPE_PEMASUKAN) {
+            if in_current {
+                current_income += tx.amount;
+            } else if in_prev {
+                prev_month_income += tx.amount;
+            }
+        }
+    }
+
+    let spending_change_percent = percent_change(prev_month_expense, current_expense);
+    let income_change_percent = percent_change(prev_month_income, current_income);
+    let spending_trend = if spending_change_percent > 5.0 {
+        "up"
+    } else if spending_change_percent < -5.0 {
+        "down"
+    } else {
+        "stable"
+    }
+    .to_string();
+
+    let (largest_expense_category, largest_expense_amount) = cat_totals
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+        .unwrap_or_else(|| ("-".to_string(), 0));
+
+    let (highest_spending_date, highest_spending_amount) = daily_totals
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)))
+        .unwrap_or_else(|| ("-".to_string(), 0));
+
+    let days_in_month = days_in_calendar_month(year, month as u32) as i64;
+    let daily_spending_average = if days_in_month > 0 {
+        current_expense / days_in_month
+    } else {
+        0
+    };
+
+    let saving_rate_percent = if current_income > 0 {
+        ((current_income - current_expense) as f64 / current_income as f64) * 100.0
+    } else {
+        0.0
+    };
+
+    let target_budget = db.get_effective_budget_amount(month, year)?;
+    let budget_consumption_percent = if target_budget > 0 {
+        (current_expense as f64 / target_budget as f64) * 100.0
+    } else {
+        0.0
+    };
+
+    Ok(FinancialInsights {
+        month,
+        year,
+        current_expense,
+        prev_month_expense,
+        spending_change_percent,
+        spending_trend,
+        current_income,
+        prev_month_income,
+        income_change_percent,
+        largest_expense_category,
+        largest_expense_amount,
+        daily_spending_average,
+        saving_rate_percent,
+        budget_consumption_percent,
+        highest_spending_date,
+        highest_spending_amount,
+    })
+}
+
+fn percent_change(previous: i64, current: i64) -> f64 {
+    if previous == 0 {
+        if current > 0 {
+            100.0
+        } else {
+            0.0
+        }
+    } else {
+        ((current - previous) as f64 / previous as f64) * 100.0
+    }
+}
+
+fn days_in_calendar_month(year: i32, month: u32) -> u32 {
+    let (next_y, next_m) = if month == 12 {
+        (year + 1, 1)
+    } else {
+        (year, month + 1)
+    };
+    NaiveDate::from_ymd_opt(next_y, next_m, 1)
+        .and_then(|d| d.pred_opt())
+        .map(|d| d.day())
+        .unwrap_or(30)
 }
 
 pub fn filter_transactions(

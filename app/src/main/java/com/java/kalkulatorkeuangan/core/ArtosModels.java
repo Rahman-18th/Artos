@@ -240,6 +240,95 @@ public final class ArtosModels {
         }
     }
 
+    public static final class FinancialInsights {
+        public final int month;
+        public final int year;
+        public final long currentExpense;
+        public final long prevMonthExpense;
+        public final double spendingChangePercent;
+        public final String spendingTrend;
+        public final long currentIncome;
+        public final long prevMonthIncome;
+        public final double incomeChangePercent;
+        public final String largestExpenseCategory;
+        public final long largestExpenseAmount;
+        public final long dailySpendingAverage;
+        public final double savingRatePercent;
+        public final double budgetConsumptionPercent;
+        public final String highestSpendingDate;
+        public final long highestSpendingAmount;
+
+        public FinancialInsights(
+                int month,
+                int year,
+                long currentExpense,
+                long prevMonthExpense,
+                double spendingChangePercent,
+                String spendingTrend,
+                long currentIncome,
+                long prevMonthIncome,
+                double incomeChangePercent,
+                String largestExpenseCategory,
+                long largestExpenseAmount,
+                long dailySpendingAverage,
+                double savingRatePercent,
+                double budgetConsumptionPercent,
+                String highestSpendingDate,
+                long highestSpendingAmount
+        ) {
+            this.month = month;
+            this.year = year;
+            this.currentExpense = currentExpense;
+            this.prevMonthExpense = prevMonthExpense;
+            this.spendingChangePercent = spendingChangePercent;
+            this.spendingTrend = spendingTrend;
+            this.currentIncome = currentIncome;
+            this.prevMonthIncome = prevMonthIncome;
+            this.incomeChangePercent = incomeChangePercent;
+            this.largestExpenseCategory = largestExpenseCategory;
+            this.largestExpenseAmount = largestExpenseAmount;
+            this.dailySpendingAverage = dailySpendingAverage;
+            this.savingRatePercent = savingRatePercent;
+            this.budgetConsumptionPercent = budgetConsumptionPercent;
+            this.highestSpendingDate = highestSpendingDate;
+            this.highestSpendingAmount = highestSpendingAmount;
+        }
+    }
+
+    public static final class RecurringTransaction {
+        public final long id;
+        public final String type;
+        public final long amount;
+        public final String category;
+        public final String note;
+        public final long walletId;
+        public final String frequency;
+        public final String nextDueDate;
+        public final boolean isActive;
+
+        public RecurringTransaction(
+                long id,
+                String type,
+                long amount,
+                String category,
+                String note,
+                long walletId,
+                String frequency,
+                String nextDueDate,
+                boolean isActive
+        ) {
+            this.id = id;
+            this.type = type;
+            this.amount = amount;
+            this.category = category;
+            this.note = note;
+            this.walletId = walletId;
+            this.frequency = frequency;
+            this.nextDueDate = nextDueDate;
+            this.isActive = isActive;
+        }
+    }
+
     public static final class AuthSession {
         public final boolean isRegistered;
         public final boolean isLoggedIn;

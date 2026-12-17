@@ -43,12 +43,16 @@ class PengeluaranActivity : AppCompatActivity() {
                 var analysis by remember {
                     mutableStateOf(transactionRepository.getExpenseAnalysis(selectedMonth, selectedYear))
                 }
+                var insights by remember {
+                    mutableStateOf(transactionRepository.getFinancialInsights(selectedMonth, selectedYear))
+                }
 
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner, selectedMonth, selectedYear) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
                             analysis = transactionRepository.getExpenseAnalysis(selectedMonth, selectedYear)
+                            insights = transactionRepository.getFinancialInsights(selectedMonth, selectedYear)
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -68,10 +72,12 @@ class PengeluaranActivity : AppCompatActivity() {
                     selectedYear = selectedYear,
                     monthLabel = DateUtils.formatIndonesianMonthYear(displayCal),
                     analysis = analysis,
+                    insights = insights,
                     onSelectMonthYear = { m, y ->
                         selectedMonth = m
                         selectedYear = y
                         analysis = transactionRepository.getExpenseAnalysis(m, y)
+                        insights = transactionRepository.getFinancialInsights(m, y)
                     },
                     onNavigateHome = { openBottomNavActivity(HomeActivity::class.java) },
                     onNavigateBudget = { openBottomNavActivity(BudgetActivity::class.java) },

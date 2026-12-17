@@ -401,6 +401,115 @@ pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nat
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetFinancialInsights(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    month: jint,
+    year: jint,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| finance::calculate_financial_insights(db, month, year)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetRecurringTransactions(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| db.get_recurring_transactions()),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeCreateRecurringTransaction(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    tx_type: JString,
+    amount: jlong,
+    category: JString,
+    note: JString,
+    wallet_id: jlong,
+    frequency: JString,
+    next_due_date: JString,
+) -> jstring {
+    let res = (|| {
+        let p = get_str(&mut env, db_path)?;
+        let t = get_str(&mut env, tx_type)?;
+        let c = get_str(&mut env, category)?;
+        let n = get_str(&mut env, note)?;
+        let f = get_str(&mut env, frequency)?;
+        let d = get_str(&mut env, next_due_date)?;
+        Ok::<_, String>((p, t, c, n, f, d))
+    })();
+
+    let wrapped = match res {
+        Ok((p, t, c, n, f, d)) => with_db(&p, |db| {
+            db.create_recurring_transaction(&t, amount, &c, &n, wallet_id, &f, &d)
+        }),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeToggleRecurringTransaction(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    id: jlong,
+    is_active: jboolean,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| db.toggle_recurring_transaction(id, is_active != 0)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeDeleteRecurringTransaction(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    id: jlong,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| db.delete_recurring_transaction(id)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeProcessDueRecurringTransactions(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    today_iso: JString,
+) -> jstring {
+    let res = (|| {
+        let p = get_str(&mut env, db_path)?;
+        let t = get_str(&mut env, today_iso)?;
+        Ok::<_, String>((p, t))
+    })();
+
+    let wrapped = match res {
+        Ok((p, t)) => with_db(&p, |db| db.process_due_recurring_transactions(&t)),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetWalletOverview(
     mut env: JNIEnv,
     _class: JClass,
@@ -897,5 +1006,77 @@ mod tests {
 
         assert!(db.delete_saving_goal(goal.id).unwrap());
         assert!(db.get_saving_goals().unwrap().is_empty());
+    }
+
+    #[test]
+    fn test_financial_insights_calculations() {
+        let db = ArtosDb::open_in_memory().unwrap();
+        let w = db.get_default_wallet_id().unwrap();
+        db.set_budget(4, 2026, 2_000_000).unwrap();
+
+        // Previous month (Mar 2026)
+        db.insert_transaction("Pemasukan", 4_000_000, "Pemasukan", "Gaji Mar", "2026-03-01", w)
+            .unwrap();
+        db.insert_transaction("Pengeluaran", 1_000_000, "Makanan", "Makan Mar", "2026-03-10", w)
+            .unwrap();
+
+        // Current month (Apr 2026)
+        db.insert_transaction("Pemasukan", 5_000_000, "Pemasukan", "Gaji Apr", "2026-04-01", w)
+            .unwrap();
+        db.insert_transaction("Pengeluaran", 900_000, "Sewa Kos", "Kos Apr", "2026-04-05", w)
+            .unwrap();
+        db.insert_transaction("Pengeluaran", 600_000, "Makanan", "Makan Apr", "2026-04-12", w)
+            .unwrap();
+
+        let ins = finance::calculate_financial_insights(&db, 4, 2026).unwrap();
+        assert_eq!(ins.current_expense, 1_500_000);
+        assert_eq!(ins.prev_month_expense, 1_000_000);
+        assert_eq!(ins.spending_trend, "up");
+        assert!((ins.spending_change_percent - 50.0).abs() < 0.01);
+        assert_eq!(ins.largest_expense_category, "Sewa Kos");
+        assert_eq!(ins.largest_expense_amount, 900_000);
+        assert_eq!(ins.highest_spending_date, "2026-04-05");
+        assert_eq!(ins.highest_spending_amount, 900_000);
+        assert_eq!(ins.daily_spending_average, 50_000); // 1_500_000 / 30
+        assert!((ins.saving_rate_percent - 70.0).abs() < 0.01); // (5M - 1.5M) / 5M
+        assert!((ins.budget_consumption_percent - 75.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn test_recurring_transactions_due_generation() {
+        let mut db = ArtosDb::open_in_memory().unwrap();
+        let w = db.get_default_wallet_id().unwrap();
+
+        let rec = db
+            .create_recurring_transaction(
+                "Pengeluaran",
+                150_000,
+                "Tagihan",
+                "Internet WiFi",
+                w,
+                "monthly",
+                "2026-03-10",
+            )
+            .unwrap();
+        assert!(rec.is_active);
+
+        // Processing on 2026-04-15 should generate 2 transactions: 2026-03-10 and 2026-04-10,
+        // and advance next_due_date to 2026-05-10!
+        let generated = db.process_due_recurring_transactions("2026-04-15").unwrap();
+        assert_eq!(generated, 2);
+
+        let txs = db.get_all_transactions().unwrap();
+        assert_eq!(txs.len(), 2);
+        assert_eq!(txs[0].date, "2026-04-10");
+        assert_eq!(txs[1].date, "2026-03-10");
+
+        let updated_rec = db.get_recurring_transactions().unwrap();
+        assert_eq!(updated_rec[0].next_due_date, "2026-05-10");
+
+        // Re-running on same day generates 0
+        assert_eq!(db.process_due_recurring_transactions("2026-04-15").unwrap(), 0);
+
+        assert!(db.toggle_recurring_transaction(rec.id, false).unwrap());
+        assert!(db.delete_recurring_transaction(rec.id).unwrap());
     }
 }

@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.java.kalkulatorkeuangan.core.BudgetRepository
+import com.java.kalkulatorkeuangan.core.RecurringRepository
 import com.java.kalkulatorkeuangan.core.SavingGoalRepository
 import com.java.kalkulatorkeuangan.core.TransactionRepository
 import com.java.kalkulatorkeuangan.core.WalletRepository
@@ -29,6 +30,7 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var budgetRepository: BudgetRepository
     private lateinit var walletRepository: WalletRepository
     private lateinit var savingGoalRepository: SavingGoalRepository
+    private lateinit var recurringRepository: RecurringRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +49,7 @@ class HomeActivity : AppCompatActivity() {
         budgetRepository = BudgetRepository(this)
         walletRepository = WalletRepository(this)
         savingGoalRepository = SavingGoalRepository(this)
+        recurringRepository = RecurringRepository(this)
 
         setContent {
             ArtosTheme {
@@ -76,6 +79,9 @@ class HomeActivity : AppCompatActivity() {
                     onOpenGoals = {
                         startActivity(Intent(applicationContext, SavingGoalActivity::class.java))
                     },
+                    onOpenRecurring = {
+                        startActivity(Intent(applicationContext, RecurringActivity::class.java))
+                    },
                     onAddTransaction = {
                         startActivity(Intent(applicationContext, TambahTransaksiActivity::class.java))
                     },
@@ -96,12 +102,19 @@ class HomeActivity : AppCompatActivity() {
         val currentDate = Calendar.getInstance()
         val currentMonth = currentDate.get(Calendar.MONTH) + 1
         val currentYear = currentDate.get(Calendar.YEAR)
+        val todayIso = DateUtils.toIsoDate(
+            currentYear,
+            currentMonth,
+            currentDate.get(Calendar.DAY_OF_MONTH)
+        )
 
-        // Ensure legacy budget preferences are migrated before reading dashboard summary
+        // Auto-generate any due recurring transactions before calculating dashboard
+        recurringRepository.processDueRecurring(todayIso)
         budgetRepository.getBudgetSummary(currentMonth, currentYear)
         val summary = transactionRepository.getDashboardSummary(currentMonth, currentYear)
         val wallets = walletRepository.getWalletOverview().wallets
         val goals = savingGoalRepository.getSavingGoals()
+        val activeRecurringCount = recurringRepository.getRecurringTransactions().count { it.isActive }
 
         return HomeUiState(
             username = session.username,
@@ -109,7 +122,8 @@ class HomeActivity : AppCompatActivity() {
             fullDateLabel = DateUtils.formatFullDate(currentDate),
             summary = summary,
             wallets = wallets,
-            goals = goals
+            goals = goals,
+            activeRecurringCount = activeRecurringCount
         )
     }
 

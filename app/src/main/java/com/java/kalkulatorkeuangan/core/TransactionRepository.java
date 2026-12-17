@@ -212,6 +212,38 @@ public class TransactionRepository {
         );
     }
 
+    public ArtosModels.FinancialInsights getFinancialInsights(int month, int year) {
+        String raw = ArtosCoreBridge.nativeGetFinancialInsights(dbPath, month, year);
+        try {
+            JSONObject root = new JSONObject(raw);
+            if (root.optBoolean("ok", false) && !root.isNull("data")) {
+                JSONObject d = root.getJSONObject("data");
+                return new ArtosModels.FinancialInsights(
+                        d.optInt("month", month),
+                        d.optInt("year", year),
+                        d.optLong("current_expense", 0L),
+                        d.optLong("prev_month_expense", 0L),
+                        d.optDouble("spending_change_percent", 0.0),
+                        d.optString("spending_trend", "stable"),
+                        d.optLong("current_income", 0L),
+                        d.optLong("prev_month_income", 0L),
+                        d.optDouble("income_change_percent", 0.0),
+                        d.optString("largest_expense_category", "-"),
+                        d.optLong("largest_expense_amount", 0L),
+                        d.optLong("daily_spending_average", 0L),
+                        d.optDouble("saving_rate_percent", 0.0),
+                        d.optDouble("budget_consumption_percent", 0.0),
+                        d.optString("highest_spending_date", "-"),
+                        d.optLong("highest_spending_amount", 0L)
+                );
+            }
+        } catch (JSONException ignored) {
+        }
+        return new ArtosModels.FinancialInsights(
+                month, year, 0, 0, 0.0, "stable", 0, 0, 0.0, "-", 0, 0, 0.0, 0.0, "-", 0
+        );
+    }
+
     private Transaction parseTransaction(JSONObject o) {
         Long destWalletId = o.isNull("destination_wallet_id")
                 ? null

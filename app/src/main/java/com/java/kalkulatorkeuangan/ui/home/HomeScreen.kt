@@ -64,7 +64,8 @@ data class HomeUiState(
     val fullDateLabel: String,
     val summary: ArtosModels.DashboardSummary,
     val wallets: List<ArtosModels.Wallet>,
-    val goals: List<ArtosModels.SavingGoal>
+    val goals: List<ArtosModels.SavingGoal>,
+    val activeRecurringCount: Int
 )
 
 @Composable
@@ -75,6 +76,7 @@ fun HomeScreen(
     onNavigateRiwayat: () -> Unit,
     onOpenWallets: () -> Unit,
     onOpenGoals: () -> Unit,
+    onOpenRecurring: () -> Unit,
     onAddTransaction: () -> Unit,
     onConfirmLogout: () -> Unit
 ) {
@@ -126,6 +128,13 @@ fun HomeScreen(
                 SavingGoalsQuickCard(
                     goals = uiState.goals,
                     onOpenGoals = onOpenGoals
+                )
+            }
+
+            item {
+                RecurringQuickCard(
+                    activeCount = uiState.activeRecurringCount,
+                    onOpenRecurring = onOpenRecurring
                 )
             }
 
@@ -656,6 +665,52 @@ private fun SavingGoalsQuickCard(
         }
         Text(
             text = "Lihat →",
+            fontFamily = PlusJakartaSans,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            color = ArtosColors.PrimaryGreen
+        )
+    }
+}
+
+@Composable
+private fun RecurringQuickCard(
+    activeCount: Int,
+    onOpenRecurring: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(ArtosColors.CardSurface)
+            .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpenRecurring)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Transaksi Berulang",
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                color = ArtosColors.TextPrimary
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = if (activeCount == 0) {
+                    "Jadwalkan tagihan atau pemasukan rutin"
+                } else {
+                    "$activeCount jadwal aktif berjalan otomatis"
+                },
+                fontFamily = PlusJakartaSans,
+                fontSize = 12.sp,
+                color = ArtosColors.TextMuted
+            )
+        }
+        Text(
+            text = "Atur →",
             fontFamily = PlusJakartaSans,
             fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp,

@@ -66,6 +66,7 @@ fun PengeluaranScreen(
     selectedYear: Int,
     monthLabel: String,
     analysis: ArtosModels.ExpenseAnalysis,
+    insights: ArtosModels.FinancialInsights,
     onSelectMonthYear: (month1Based: Int, year: Int) -> Unit,
     onNavigateHome: () -> Unit,
     onNavigateBudget: () -> Unit,
@@ -157,6 +158,10 @@ fun PengeluaranScreen(
             }
 
             item {
+                FinancialInsightsCard(insights = insights)
+            }
+
+            item {
                 Text(
                     text = "Rincian per Kategori",
                     fontFamily = PlusJakartaSans,
@@ -205,6 +210,115 @@ fun PengeluaranScreen(
                 showMonthPicker = false
                 onSelectMonthYear(m, y)
             }
+        )
+    }
+}
+
+@Composable
+private fun FinancialInsightsCard(insights: ArtosModels.FinancialInsights) {
+    val trendBadge = when (insights.spendingTrend) {
+        "up" -> Triple("↑ Naik ${formatExpensePercentage(abs(insights.spendingChangePercent))}", ArtosColors.SoftRed, ArtosColors.DangerRed)
+        "down" -> Triple("↓ Turun ${formatExpensePercentage(abs(insights.spendingChangePercent))}", ArtosColors.SoftGreen, ArtosColors.PrimaryGreen)
+        else -> Triple("→ Stabil", ArtosColors.Background, ArtosColors.TextMuted)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(ArtosColors.CardSurface)
+            .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Financial Insights",
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                color = ArtosColors.TextPrimary
+            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(trendBadge.second)
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = trendBadge.first,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.sp,
+                    color = trendBadge.third
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            InsightMetricTile(
+                label = "Rata-rata / Hari",
+                value = CurrencyUtils.formatRupiah(insights.dailySpendingAverage),
+                modifier = Modifier.weight(1f)
+            )
+            InsightMetricTile(
+                label = "Saving Rate",
+                value = String.format(Locale.US, "%.1f%%", insights.savingRatePercent),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            InsightMetricTile(
+                label = "Kategori Terbesar",
+                value = if (insights.largestExpenseAmount > 0) insights.largestExpenseCategory else "-",
+                modifier = Modifier.weight(1f)
+            )
+            InsightMetricTile(
+                label = "Hari Tertinggi",
+                value = if (insights.highestSpendingAmount > 0) insights.highestSpendingDate else "-",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun InsightMetricTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(ArtosColors.Background)
+            .border(1.dp, ArtosColors.Border, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = label,
+            fontFamily = PlusJakartaSans,
+            fontSize = 10.sp,
+            color = ArtosColors.TextMuted
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = value,
+            fontFamily = RobotoNumbers,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            color = ArtosColors.TextPrimary
         )
     }
 }

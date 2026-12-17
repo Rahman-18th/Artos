@@ -106,6 +106,34 @@ public final class ArtosCoreBridge {
 
     public static native String nativeGetExpenseAnalysis(String dbPath, int month, int year);
 
+    public static native String nativeGetFinancialInsights(String dbPath, int month, int year);
+
+    public static native String nativeGetRecurringTransactions(String dbPath);
+
+    public static native String nativeCreateRecurringTransaction(
+            String dbPath,
+            String txType,
+            long amount,
+            String category,
+            String note,
+            long walletId,
+            String frequency,
+            String nextDueDate
+    );
+
+    public static native String nativeToggleRecurringTransaction(
+            String dbPath,
+            long id,
+            boolean isActive
+    );
+
+    public static native String nativeDeleteRecurringTransaction(String dbPath, long id);
+
+    public static native String nativeProcessDueRecurringTransactions(
+            String dbPath,
+            String todayIso
+    );
+
     public static native String nativeGetWalletOverview(String dbPath);
 
     public static native String nativeCreateWallet(

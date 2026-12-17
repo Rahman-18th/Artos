@@ -1,14 +1,18 @@
+use chrono::{Datelike, Days, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::auth::{hash_password, verify_password};
-use crate::models::{AuthSession, Budget, GoalDeposit, SavingGoal, Transaction, Wallet, WalletOverview};
+use crate::models::{
+    AuthSession, Budget, GoalDeposit, RecurringTransaction, SavingGoal, Transaction, Wallet,
+    WalletOverview,
+};
 use crate::utils::{
-    normalize_category, normalize_date, normalize_wallet_type, now_iso_utc, validate_transaction,
-    DEFAULT_BUDGET_AMOUNT, DEFAULT_WALLET_NAME, DEFAULT_WALLET_TYPE, TYPE_PEMASUKAN,
-    TYPE_PENGELUARAN, TYPE_TRANSFER,
+    normalize_category, normalize_date, normalize_wallet_type, now_iso_utc, parse_date,
+    validate_transaction, DEFAULT_BUDGET_AMOUNT, DEFAULT_WALLET_NAME, DEFAULT_WALLET_TYPE,
+    TYPE_PEMASUKAN, TYPE_PENGELUARAN, TYPE_TRANSFER,
 };
 
-pub const CURRENT_DB_VERSION: i32 = 6;
+pub const CURRENT_DB_VERSION: i32 = 7;
 
 pub struct ArtosDb {
     conn: Connection,
@@ -56,6 +60,10 @@ impl ArtosDb {
 
         if version < 6 {
             self.migrate_to_v6()?;
+        }
+
+        if version < 7 {
+            self.migrate_to_v7()?;
         }
 
         Ok(())
@@ -341,11 +349,44 @@ impl ArtosDb {
         )
         .map_err(|e| format!("Gagal membuat tabel goal_deposits: {}", e))?;
 
-        tx.pragma_update(None, "user_version", CURRENT_DB_VERSION)
+        tx.pragma_update(None, "user_version", 6)
             .map_err(|e| format!("Gagal memperbarui user_version ke 6: {}", e))?;
 
         tx.commit()
             .map_err(|e| format!("Gagal commit migrasi v6: {}", e))?;
+
+        Ok(())
+    }
+
+    fn migrate_to_v7(&mut self) -> Result<(), String> {
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("Gagal memulai transaksi migrasi v7: {}", e))?;
+
+        tx.execute(
+            "CREATE TABLE IF NOT EXISTS recurring_transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                type TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                category TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '',
+                wallet_id INTEGER NOT NULL DEFAULT 1,
+                frequency TEXT NOT NULL,
+                next_due_date TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )",
+            [],
+        )
+        .map_err(|e| format!("Gagal membuat tabel recurring_transactions: {}", e))?;
+
+        tx.pragma_update(None, "user_version", CURRENT_DB_VERSION)
+            .map_err(|e| format!("Gagal memperbarui user_version ke 7: {}", e))?;
+
+        tx.commit()
+            .map_err(|e| format!("Gagal commit migrasi v7: {}", e))?;
 
         Ok(())
     }
@@ -1164,6 +1205,184 @@ impl ArtosDb {
         Ok(affected > 0)
     }
 
+    // ==================== RECURRING TRANSACTIONS ====================
+
+    pub fn create_recurring_transaction(
+        &self,
+        tx_type: &str,
+        amount: i64,
+        category: &str,
+        note: &str,
+        wallet_id: i64,
+        frequency: &str,
+        next_due_date: &str,
+    ) -> Result<RecurringTransaction, String> {
+        let (norm_type, norm_amount, norm_category, norm_due) =
+            validate_transaction(tx_type, amount, category, next_due_date)?;
+        if norm_type.eq_ignore_ascii_case(TYPE_TRANSFER) {
+            return Err("Transaksi berulang hanya mendukung Pemasukan atau Pengeluaran".to_string());
+        }
+        let norm_freq = normalize_frequency(frequency)?;
+        let resolved_wallet_id = self.resolve_wallet_id(wallet_id)?;
+        let now = now_iso_utc();
+        let clean_note = note.trim();
+
+        self.conn
+            .execute(
+                "INSERT INTO recurring_transactions
+                 (type, amount, category, note, wallet_id, frequency, next_due_date, is_active, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9)",
+                params![
+                    norm_type,
+                    norm_amount,
+                    norm_category,
+                    clean_note,
+                    resolved_wallet_id,
+                    norm_freq,
+                    norm_due,
+                    now,
+                    now
+                ],
+            )
+            .map_err(|e| format!("Gagal membuat transaksi berulang: {}", e))?;
+
+        let id = self.conn.last_insert_rowid();
+        self.get_recurring_transactions()?
+            .into_iter()
+            .find(|r| r.id == id)
+            .ok_or_else(|| "Gagal membaca transaksi berulang setelah dibuat".to_string())
+    }
+
+    pub fn get_recurring_transactions(&self) -> Result<Vec<RecurringTransaction>, String> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT id, type, amount, category, note, wallet_id, frequency, next_due_date, is_active, created_at, updated_at
+                 FROM recurring_transactions
+                 ORDER BY is_active DESC, next_due_date ASC, id DESC",
+            )
+            .map_err(|e| format!("Gagal menyiapkan query recurring_transactions: {}", e))?;
+
+        let rows = stmt
+            .query_map([], |row| {
+                let active_flag: i32 = row.get(8)?;
+                Ok(RecurringTransaction {
+                    id: row.get(0)?,
+                    tx_type: row.get(1)?,
+                    amount: row.get(2)?,
+                    category: row.get(3)?,
+                    note: row.get(4)?,
+                    wallet_id: row.get(5)?,
+                    frequency: row.get(6)?,
+                    next_due_date: row.get(7)?,
+                    is_active: active_flag != 0,
+                    created_at: row.get(9)?,
+                    updated_at: row.get(10)?,
+                })
+            })
+            .map_err(|e| format!("Gagal membaca recurring_transactions: {}", e))?;
+
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(r.map_err(|e| format!("Gagal parsing recurring_transaction: {}", e))?);
+        }
+        Ok(list)
+    }
+
+    pub fn toggle_recurring_transaction(&self, id: i64, is_active: bool) -> Result<bool, String> {
+        if id <= 0 {
+            return Err("ID transaksi berulang tidak valid".to_string());
+        }
+        let now = now_iso_utc();
+        let flag = if is_active { 1 } else { 0 };
+        let affected = self
+            .conn
+            .execute(
+                "UPDATE recurring_transactions SET is_active = ?1, updated_at = ?2 WHERE id = ?3",
+                params![flag, now, id],
+            )
+            .map_err(|e| format!("Gagal mengubah status transaksi berulang: {}", e))?;
+        Ok(affected > 0)
+    }
+
+    pub fn delete_recurring_transaction(&self, id: i64) -> Result<bool, String> {
+        if id <= 0 {
+            return Err("ID transaksi berulang tidak valid".to_string());
+        }
+        let affected = self
+            .conn
+            .execute("DELETE FROM recurring_transactions WHERE id = ?1", params![id])
+            .map_err(|e| format!("Gagal menghapus transaksi berulang: {}", e))?;
+        Ok(affected > 0)
+    }
+
+    /// Generates all due active recurring transactions up to `today_iso` atomically.
+    pub fn process_due_recurring_transactions(&mut self, today_iso: &str) -> Result<i32, String> {
+        let today = parse_date(today_iso)
+            .ok_or_else(|| format!("Tanggal hari ini tidak valid: '{}'", today_iso))?;
+        let now = now_iso_utc();
+
+        let items = self.get_recurring_transactions()?;
+        let mut generated_count: i32 = 0;
+
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("Gagal memulai transaksi recurring processor: {}", e))?;
+
+        for item in items {
+            if !item.is_active {
+                continue;
+            }
+            let mut due = match parse_date(&item.next_due_date) {
+                Some(d) => d,
+                None => continue,
+            };
+
+            let mut safety_guard = 0;
+            while due <= today && safety_guard < 366 {
+                let due_str = due.format("%Y-%m-%d").to_string();
+                let note = if item.note.is_empty() {
+                    format!("{} (Berulang)", item.category)
+                } else {
+                    item.note.clone()
+                };
+
+                tx.execute(
+                    "INSERT INTO transactions (type, amount, category, note, date, wallet_id, destination_wallet_id)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)",
+                    params![
+                        item.tx_type,
+                        item.amount,
+                        item.category,
+                        note,
+                        due_str,
+                        item.wallet_id
+                    ],
+                )
+                .map_err(|e| format!("Gagal generate transaksi berulang: {}", e))?;
+
+                generated_count += 1;
+                due = advance_due_date(due, &item.frequency);
+                safety_guard += 1;
+            }
+
+            if safety_guard > 0 {
+                let next_str = due.format("%Y-%m-%d").to_string();
+                tx.execute(
+                    "UPDATE recurring_transactions SET next_due_date = ?1, updated_at = ?2 WHERE id = ?3",
+                    params![next_str, now, item.id],
+                )
+                .map_err(|e| format!("Gagal memperbarui tanggal jatuh tempo berikutnya: {}", e))?;
+            }
+        }
+
+        tx.commit()
+            .map_err(|e| format!("Gagal commit proses transaksi berulang: {}", e))?;
+
+        Ok(generated_count)
+    }
+
     // ==================== AUTH & SESSION ====================
 
     pub fn get_auth_session(&self) -> Result<AuthSession, String> {
@@ -1327,5 +1546,38 @@ impl ArtosDb {
             )
             .map_err(|e| format!("Gagal memperbarui session: {}", e))?;
         Ok(())
+    }
+}
+
+fn normalize_frequency(raw: &str) -> Result<String, String> {
+    let lower = raw.trim().to_lowercase();
+    match lower.as_str() {
+        "daily" | "harian" => Ok("daily".to_string()),
+        "weekly" | "mingguan" => Ok("weekly".to_string()),
+        "monthly" | "bulanan" => Ok("monthly".to_string()),
+        _ => Err(format!("Frekuensi tidak valid: '{}'", raw)),
+    }
+}
+
+fn advance_due_date(date: NaiveDate, frequency: &str) -> NaiveDate {
+    match frequency {
+        "daily" => date.checked_add_days(Days::new(1)).unwrap_or(date),
+        "weekly" => date.checked_add_days(Days::new(7)).unwrap_or(date),
+        _ => {
+            // monthly: advance 1 month clamping day to last day of target month
+            let (next_year, next_month) = if date.month() == 12 {
+                (date.year() + 1, 1)
+            } else {
+                (date.year(), date.month() + 1)
+            };
+            let mut day = date.day();
+            while day > 28 {
+                if let Some(d) = NaiveDate::from_ymd_opt(next_year, next_month, day) {
+                    return d;
+                }
+                day -= 1;
+            }
+            NaiveDate::from_ymd_opt(next_year, next_month, day).unwrap_or(date)
+        }
     }
 }
