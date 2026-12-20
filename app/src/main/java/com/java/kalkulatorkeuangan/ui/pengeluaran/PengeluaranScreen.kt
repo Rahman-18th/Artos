@@ -1,5 +1,9 @@
 package com.java.kalkulatorkeuangan.ui.pengeluaran
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,11 +43,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,7 +60,9 @@ import androidx.compose.ui.window.Dialog
 import com.java.kalkulatorkeuangan.R
 import com.java.kalkulatorkeuangan.core.ArtosModels
 import com.java.kalkulatorkeuangan.ui.components.ArtosBottomBar
+import com.java.kalkulatorkeuangan.ui.components.ArtosEntrance
 import com.java.kalkulatorkeuangan.ui.components.ArtosTab
+import com.java.kalkulatorkeuangan.ui.components.artosScaleClick
 import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
@@ -104,75 +113,87 @@ fun PengeluaranScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = s.expenseTitle,
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                        color = ArtosColors.TextPrimary
-                    )
+                ArtosEntrance(delayMillis = 0) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(ArtosColors.CardSurface)
-                            .border(1.dp, ArtosColors.Border, RoundedCornerShape(50))
-                            .clickable { showMonthPicker = true }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_calendar_input),
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "$monthLabel ▾",
+                            text = s.expenseTitle,
                             fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            color = ArtosColors.PrimaryGreen
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                            color = ArtosColors.TextPrimary
                         )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .artosScaleClick { showMonthPicker = true }
+                                .clip(RoundedCornerShape(50))
+                                .background(ArtosColors.CardSurface)
+                                .border(1.dp, ArtosColors.Border, RoundedCornerShape(50))
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_calendar_input),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(ArtosColors.PrimaryGreen),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "$monthLabel ▾",
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                color = ArtosColors.PrimaryGreen
+                            )
+                        }
                     }
                 }
             }
 
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(ArtosColors.CardSurface)
-                        .border(1.dp, ArtosColors.Border, RoundedCornerShape(20.dp))
-                        .padding(20.dp)
-                ) {
-                    Text(
-                        text = "${s.totalExpensePrefix} $monthLabel",
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp,
-                        color = ArtosColors.TextMuted
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = CurrencyUtils.formatRupiah(analysis.monthlyTotal),
-                        fontFamily = RobotoNumbers,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 26.sp,
-                        color = ArtosColors.DangerRed
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    SixMonthExpenseLineChart(chart = analysis.chart)
+                ArtosEntrance(delayMillis = 50) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(ArtosColors.CardSurface)
+                            .border(1.dp, ArtosColors.Border, RoundedCornerShape(20.dp))
+                            .padding(20.dp)
+                    ) {
+                        Text(
+                            text = "${s.totalExpensePrefix} $monthLabel",
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                            color = ArtosColors.TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        AnimatedContent(
+                            targetState = analysis.monthlyTotal,
+                            label = "monthlyTotalAnim"
+                        ) { totalVal ->
+                            Text(
+                                text = CurrencyUtils.formatRupiah(totalVal),
+                                fontFamily = RobotoNumbers,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 26.sp,
+                                color = ArtosColors.DangerRed
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        SixMonthExpenseLineChart(chart = analysis.chart)
+                    }
                 }
             }
 
             item {
-                FinancialInsightsCard(insights = insights)
+                ArtosEntrance(delayMillis = 100) {
+                    FinancialInsightsCard(insights = insights)
+                }
             }
 
             item {
@@ -240,6 +261,15 @@ private fun SixMonthExpenseLineChart(chart: ArtosModels.SixMonthChart) {
     val avgColor = ArtosColors.ProgressOrange
     val gridColor = ArtosColors.Border
     val dotCenterColor = ArtosColors.CardSurface
+
+    val drawProgress = remember { Animatable(0f) }
+    LaunchedEffect(totals, labels) {
+        drawProgress.snapTo(0f)
+        drawProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
+        )
+    }
 
     val maxVal = max(totals.maxOrNull() ?: 0.0, chart.averageValue).coerceAtLeast(1.0)
 
@@ -347,49 +377,54 @@ private fun SixMonthExpenseLineChart(chart: ArtosModels.SixMonthChart) {
                     close()
                 }
 
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            lineColor.copy(alpha = 0.28f),
-                            lineColor.copy(alpha = 0.02f)
-                        ),
-                        startY = topPad,
-                        endY = topPad + usableHeight
+                clipRect(right = size.width * drawProgress.value) {
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                lineColor.copy(alpha = 0.30f),
+                                lineColor.copy(alpha = 0.03f)
+                            ),
+                            startY = topPad,
+                            endY = topPad + usableHeight
+                        )
                     )
-                )
 
-                drawPath(
-                    path = strokePath,
-                    color = lineColor,
-                    style = Stroke(
-                        width = 3.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
+                    drawPath(
+                        path = strokePath,
+                        color = lineColor,
+                        style = Stroke(
+                            width = 3.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
                     )
-                )
+                }
             }
 
-            // Data point circles
+            // Data point circles appear progressively as the line reaches them
             points.forEachIndexed { idx, pt ->
-                val isSelected = idx == points.lastIndex
-                if (isSelected) {
+                val pointThreshold = if (points.size > 1) idx.toFloat() / points.lastIndex else 0f
+                if (drawProgress.value >= pointThreshold * 0.85f) {
+                    val isSelected = idx == points.lastIndex
+                    if (isSelected) {
+                        drawCircle(
+                            color = lineColor.copy(alpha = 0.24f),
+                            radius = 10.dp.toPx(),
+                            center = pt
+                        )
+                    }
                     drawCircle(
-                        color = lineColor.copy(alpha = 0.24f),
-                        radius = 10.dp.toPx(),
+                        color = lineColor,
+                        radius = if (isSelected) 5.5.dp.toPx() else 4.dp.toPx(),
+                        center = pt
+                    )
+                    drawCircle(
+                        color = dotCenterColor,
+                        radius = if (isSelected) 2.5.dp.toPx() else 1.8.dp.toPx(),
                         center = pt
                     )
                 }
-                drawCircle(
-                    color = lineColor,
-                    radius = if (isSelected) 5.5.dp.toPx() else 4.dp.toPx(),
-                    center = pt
-                )
-                drawCircle(
-                    color = dotCenterColor,
-                    radius = if (isSelected) 2.5.dp.toPx() else 1.8.dp.toPx(),
-                    center = pt
-                )
             }
         }
 
@@ -407,17 +442,17 @@ private fun SixMonthExpenseLineChart(chart: ArtosModels.SixMonthChart) {
                     Text(
                         text = label,
                         fontFamily = PlusJakartaSans,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        fontSize = 10.sp,
-                        color = if (isSelected) ArtosColors.PrimaryGreen else ArtosColors.TextMuted,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        fontSize = 11.sp,
+                        color = if (isSelected) ArtosColors.PrimaryGreen else ArtosColors.TextSecondary,
                         textAlign = TextAlign.Center,
                         maxLines = 1
                     )
                     Text(
                         text = formatCompactRupiah(amountVal),
                         fontFamily = RobotoNumbers,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        fontSize = 9.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 10.sp,
                         color = if (isSelected) ArtosColors.TextPrimary else ArtosColors.TextMuted,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -535,7 +570,8 @@ private fun InsightMetricTile(
         Text(
             text = label,
             fontFamily = PlusJakartaSans,
-            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            fontSize = 11.sp,
             color = ArtosColors.TextMuted
         )
         Spacer(modifier = Modifier.height(3.dp))
@@ -574,7 +610,8 @@ private fun CategoryBreakdownRow(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(ArtosColors.Background),
+                    .background(ArtosColors.IconBoxSurface)
+                    .border(1.dp, ArtosColors.Border, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -706,7 +743,7 @@ private fun MonthYearPickerDialog(
                                     fontFamily = PlusJakartaSans,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 12.sp,
-                                    color = if (isSelected) Color.White else ArtosColors.TextPrimary
+                                    color = if (isSelected) ArtosColors.OnPrimary else ArtosColors.TextPrimary
                                 )
                             }
                         }

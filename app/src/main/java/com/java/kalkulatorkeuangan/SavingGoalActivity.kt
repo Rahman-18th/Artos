@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.java.kalkulatorkeuangan.core.SavingGoalRepository
+import com.java.kalkulatorkeuangan.ui.components.finishDetailScreen
+import com.java.kalkulatorkeuangan.ui.components.installBackAnimation
 import com.java.kalkulatorkeuangan.ui.goals.SavingGoalScreen
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
 import com.java.kalkulatorkeuangan.utils.DateUtils
@@ -20,6 +22,7 @@ class SavingGoalActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val goalRepository = SavingGoalRepository(this)
+        installBackAnimation(isModal = false)
 
         setContent {
             ArtosTheme {
@@ -27,7 +30,7 @@ class SavingGoalActivity : AppCompatActivity() {
 
                 SavingGoalScreen(
                     goals = goals,
-                    onBack = { finish() },
+                    onBack = { finishDetailScreen() },
                     onCreateGoal = { name, targetAmount, targetDate ->
                         val res = goalRepository.createSavingGoal(name, targetAmount, targetDate)
                         if (res.success) {

@@ -1,0 +1,55 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <group>
+        <clip-path android:pathData="M10,4h28c3.31,0 6,2.69 6,6v28c0,3.31 -2.69,6 -6,6H10c-3.31,0 -6,-2.69 -6,-6V10c0,-3.31 2.69,-6 6,-6z" />
+
+        <!-- Royal Navy Background -->
+        <path
+            android:fillColor="#012169"
+            android:pathData="M4,4h40v40H4z" />
+
+        <!-- White Saltire (Diagonals) -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M4,8.5L8.5,4L44,39.5L39.5,44z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M39.5,4L44,8.5L8.5,44L4,39.5z" />
+
+        <!-- Red Saltire (Inner Diagonals) -->
+        <path
+            android:fillColor="#C8102E"
+            android:pathData="M4,6.2L6.2,4L44,41.8L41.8,44z" />
+        <path
+            android:fillColor="#C8102E"
+            android:pathData="M41.8,4L44,6.2L6.2,44L4,41.8z" />
+
+        <!-- White Central Cross Fimbriation -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M19,4h10v40H19z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M4,19h40v10H4z" />
+
+        <!-- Red St. George's Cross -->
+        <path
+            android:fillColor="#C8102E"
+            android:pathData="M21,4h6v40h-6z" />
+        <path
+            android:fillColor="#C8102E"
+            android:pathData="M4,21h40v6H4z" />
+    </group>
+
+    <!-- Subtle crisp outer frame -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="1.5"
+        android:strokeColor="#94A3B8"
+        android:strokeAlpha="0.45"
+        android:pathData="M10,4.75h28c2.9,0 5.25,2.35 5.25,5.25v28c0,2.9 -2.35,5.25 -5.25,5.25H10c-2.9,0 -5.25,-2.35 -5.25,-5.25V10c0,-2.9 2.35,-5.25 5.25,-5.25z" />
+</vector>

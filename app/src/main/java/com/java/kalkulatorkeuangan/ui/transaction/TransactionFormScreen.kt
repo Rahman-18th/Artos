@@ -2,6 +2,11 @@ package com.java.kalkulatorkeuangan.ui.transaction
 
 import android.app.DatePickerDialog
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,10 +65,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.R
 import com.java.kalkulatorkeuangan.core.ArtosModels
+import com.java.kalkulatorkeuangan.ui.components.ArtosEntrance
+import com.java.kalkulatorkeuangan.ui.components.artosScaleClick
 import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
+import com.java.kalkulatorkeuangan.ui.theme.artosTextFieldColors
 import com.java.kalkulatorkeuangan.utils.CategoryUtils
 import com.java.kalkulatorkeuangan.utils.CurrencyUtils
 import com.java.kalkulatorkeuangan.utils.DateUtils
@@ -242,14 +252,7 @@ fun TransactionFormScreen(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ArtosColors.PrimaryGreen,
-                    unfocusedBorderColor = ArtosColors.Border,
-                    focusedContainerColor = ArtosColors.Background,
-                    unfocusedContainerColor = ArtosColors.Background,
-                    focusedTextColor = ArtosColors.TextPrimary,
-                    unfocusedTextColor = ArtosColors.TextPrimary
-                ),
+                colors = artosTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -286,6 +289,7 @@ fun TransactionFormScreen(
                         val active = wallet.id == selectedWalletId
                         Box(
                             modifier = Modifier
+                                .artosScaleClick { selectedWalletId = wallet.id }
                                 .clip(RoundedCornerShape(50))
                                 .background(if (active) ArtosColors.PrimaryGreen else ArtosColors.Background)
                                 .border(
@@ -293,7 +297,6 @@ fun TransactionFormScreen(
                                     if (active) ArtosColors.PrimaryGreen else ArtosColors.Border,
                                     RoundedCornerShape(50)
                                 )
-                                .clickable { selectedWalletId = wallet.id }
                                 .padding(horizontal = 14.dp, vertical = 7.dp)
                         ) {
                             Text(
@@ -301,7 +304,7 @@ fun TransactionFormScreen(
                                 fontFamily = PlusJakartaSans,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 12.sp,
-                                color = if (active) Color.White else ArtosColors.TextPrimary
+                                color = if (active) ArtosColors.OnPrimary else ArtosColors.TextPrimary
                             )
                         }
                     }
@@ -313,10 +316,10 @@ fun TransactionFormScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .artosScaleClick(pressedScale = 0.98f, onClick = openDatePicker)
                 .clip(RoundedCornerShape(14.dp))
                 .background(ArtosColors.CardSurface)
                 .border(1.dp, ArtosColors.Border, RoundedCornerShape(14.dp))
-                .clickable(onClick = openDatePicker)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -325,6 +328,7 @@ fun TransactionFormScreen(
                 Image(
                     painter = painterResource(id = R.drawable.ic_calendar_input),
                     contentDescription = null,
+                    colorFilter = ColorFilter.tint(ArtosColors.PrimaryGreen),
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -380,33 +384,42 @@ fun TransactionFormScreen(
                             true
                         }
                         val isSelected = selectedCategory == tile.name
-                        val tileBg = when {
-                            isSelected -> tile.accentColor.copy(alpha = if (isDark) 0.34f else 0.20f)
-                            isAllowed -> tile.accentColor.copy(alpha = if (isDark) 0.14f else 0.09f)
-                            else -> Color.Transparent
-                        }
+                        val tileBg by animateColorAsState(
+                            targetValue = when {
+                                isSelected -> tile.accentColor.copy(alpha = if (isDark) 0.36f else 0.22f)
+                                isAllowed -> tile.accentColor.copy(alpha = if (isDark) 0.16f else 0.09f)
+                                else -> Color.Transparent
+                            },
+                            animationSpec = tween(180),
+                            label = "catTileBg"
+                        )
+                        val tileScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.04f else 1.0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "catTileScale"
+                        )
                         val tileBorder = when {
                             isSelected -> tile.accentColor
-                            isAllowed -> tile.accentColor.copy(alpha = if (isDark) 0.38f else 0.28f)
+                            isAllowed -> tile.accentColor.copy(alpha = if (isDark) 0.45f else 0.28f)
                             else -> ArtosColors.Border
                         }
                         val labelColor = when {
-                            isSelected -> if (isDark) Color.White else tile.accentColor
+                            isSelected -> if (isDark) ArtosColors.TextPrimary else tile.accentColor
                             else -> ArtosColors.TextPrimary
                         }
 
                         Column(
                             modifier = Modifier
                                 .weight(1f)
+                                .graphicsLayer {
+                                    scaleX = tileScale
+                                    scaleY = tileScale
+                                }
                                 .alpha(if (isAllowed) 1f else 0.35f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(tileBg)
-                                .border(
-                                    width = if (isSelected) 2.dp else 1.dp,
-                                    color = tileBorder,
-                                    shape = RoundedCornerShape(14.dp)
-                                )
-                                .clickable(enabled = isAllowed) {
+                                .artosScaleClick(enabled = isAllowed) {
                                     selectedCategory = tile.name
                                     if (!isEditMode) {
                                         selectedType = if (tile.name == CategoryUtils.CATEGORY_PEMASUKAN) {
@@ -416,6 +429,13 @@ fun TransactionFormScreen(
                                         }
                                     }
                                 }
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(tileBg)
+                                .border(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = tileBorder,
+                                    shape = RoundedCornerShape(14.dp)
+                                )
                                 .padding(vertical = 10.dp, horizontal = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -424,8 +444,8 @@ fun TransactionFormScreen(
                                     .size(34.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (isSelected) tile.accentColor.copy(alpha = 0.25f)
-                                        else Color.White.copy(alpha = if (isDark) 0.10f else 0.75f)
+                                        if (isSelected) tile.accentColor.copy(alpha = 0.28f)
+                                        else Color.White.copy(alpha = if (isDark) 0.14f else 0.78f)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -442,7 +462,7 @@ fun TransactionFormScreen(
                                 text = s.translateCategory(tile.name),
                                 fontFamily = PlusJakartaSans,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 color = labelColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -473,6 +493,7 @@ fun TransactionFormScreen(
                 Image(
                     painter = painterResource(id = R.drawable.ic_notes_input),
                     contentDescription = null,
+                    colorFilter = ColorFilter.tint(ArtosColors.TextSecondary),
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -490,14 +511,7 @@ fun TransactionFormScreen(
                 onValueChange = { noteText = it },
                 maxLines = 3,
                 shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ArtosColors.PrimaryGreen,
-                    unfocusedBorderColor = ArtosColors.Border,
-                    focusedContainerColor = ArtosColors.Background,
-                    unfocusedContainerColor = ArtosColors.Background,
-                    focusedTextColor = ArtosColors.TextPrimary,
-                    unfocusedTextColor = ArtosColors.TextPrimary
-                ),
+                colors = artosTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -559,7 +573,10 @@ fun TransactionFormScreen(
                     val isoDate = DateUtils.toIsoDate(year, month0 + 1, day)
                     onSave(selectedType, amount, selectedCategory, noteText.trim(), isoDate, selectedWalletId)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = ArtosColors.PrimaryGreen),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ArtosColors.PrimaryGreen,
+                    contentColor = ArtosColors.OnPrimary
+                ),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .weight(1f)
@@ -569,7 +586,7 @@ fun TransactionFormScreen(
                     text = s.save,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = ArtosColors.OnPrimary
                 )
             }
         }
@@ -632,12 +649,17 @@ private fun TypeSegmentButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val segBg by animateColorAsState(
+        targetValue = if (selected) activeBg else Color.Transparent,
+        animationSpec = tween(180),
+        label = "typeSegBg"
+    )
     Box(
         modifier = modifier
             .alpha(if (enabled || selected) 1f else 0.5f)
+            .artosScaleClick(enabled = enabled, onClick = onClick)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) activeBg else Color.Transparent)
-            .clickable(enabled = enabled, onClick = onClick)
+            .background(segBg)
             .padding(vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {

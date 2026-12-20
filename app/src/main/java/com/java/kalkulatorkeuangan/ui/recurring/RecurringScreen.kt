@@ -47,10 +47,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.core.ArtosModels
+import com.java.kalkulatorkeuangan.ui.components.artosScaleClick
 import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
+import com.java.kalkulatorkeuangan.ui.theme.artosTextFieldColors
 import com.java.kalkulatorkeuangan.utils.CategoryUtils
 import com.java.kalkulatorkeuangan.utils.CurrencyUtils
 import com.java.kalkulatorkeuangan.utils.DateUtils
@@ -96,10 +98,10 @@ fun RecurringScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
+                        .artosScaleClick(onClick = onBack)
                         .clip(RoundedCornerShape(10.dp))
                         .background(ArtosColors.CardSurface)
                         .border(1.dp, ArtosColors.Border, RoundedCornerShape(10.dp))
-                        .clickable(onClick = onBack)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -122,17 +124,17 @@ fun RecurringScreen(
 
             Box(
                 modifier = Modifier
+                    .artosScaleClick { showCreateDialog = true }
                     .clip(RoundedCornerShape(12.dp))
                     .background(ArtosColors.PrimaryGreen)
-                    .clickable { showCreateDialog = true }
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = s.addScheduleBtn,
                     fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = Color.White
+                    color = ArtosColors.OnPrimary
                 )
             }
         }
@@ -249,8 +251,11 @@ private fun RecurringItemCard(
                 checked = item.isActive,
                 onCheckedChange = onToggle,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = ArtosColors.PrimaryGreen
+                    checkedThumbColor = ArtosColors.OnPrimary,
+                    checkedTrackColor = ArtosColors.PrimaryGreen,
+                    uncheckedThumbColor = ArtosColors.TextSecondary,
+                    uncheckedTrackColor = ArtosColors.Background,
+                    uncheckedBorderColor = ArtosColors.Border
                 )
             )
         }
@@ -325,7 +330,7 @@ private fun CreateRecurringDialog(
         onDismissRequest = onDismiss,
         containerColor = ArtosColors.CardSurface,
         title = {
-            Text("Jadwal Transaksi Berulang", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
+            Text("Jadwal Transaksi Berulang", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.TextPrimary)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -371,7 +376,7 @@ private fun CreateRecurringDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ArtosColors.PrimaryGreen),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -387,7 +392,7 @@ private fun CreateRecurringDialog(
                                     .clickable { category = cat }
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
-                                Text(cat, fontFamily = PlusJakartaSans, fontSize = 11.sp, color = if (active) Color.White else ArtosColors.TextPrimary)
+                                Text(cat, fontFamily = PlusJakartaSans, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp, color = if (active) ArtosColors.OnPrimary else ArtosColors.TextPrimary)
                             }
                         }
                     }
@@ -404,7 +409,7 @@ private fun CreateRecurringDialog(
                                 .clickable { frequency = code }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Text(label, fontFamily = PlusJakartaSans, fontSize = 11.sp, color = if (active) Color.White else ArtosColors.TextPrimary)
+                            Text(label, fontFamily = PlusJakartaSans, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 11.sp, color = if (active) ArtosColors.OnPrimary else ArtosColors.TextPrimary)
                         }
                     }
                 }
@@ -446,6 +451,7 @@ private fun CreateRecurringDialog(
                     label = { Text("Catatan (mis. WiFi, Sewa Kos)", fontFamily = PlusJakartaSans) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 

@@ -49,6 +49,9 @@ $Targets = @(
 
 $ArPath = Join-Path $ToolchainBin "llvm-ar.exe"
 
+# Ensure host Windows RUSTFLAGS (e.g. from test-rust.ps1) never leak into Android targets
+Remove-Item Env:RUSTFLAGS -ErrorAction SilentlyContinue
+
 Push-Location $CrateDir
 try {
     foreach ($t in $Targets) {

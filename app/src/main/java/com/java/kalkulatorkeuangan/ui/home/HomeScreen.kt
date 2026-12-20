@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,8 +53,10 @@ import com.java.kalkulatorkeuangan.R
 import com.java.kalkulatorkeuangan.Transaction
 import com.java.kalkulatorkeuangan.core.ArtosModels
 import com.java.kalkulatorkeuangan.ui.components.ArtosBottomBar
+import com.java.kalkulatorkeuangan.ui.components.ArtosEntrance
 import com.java.kalkulatorkeuangan.ui.components.ArtosTab
 import com.java.kalkulatorkeuangan.ui.components.UserAvatar
+import com.java.kalkulatorkeuangan.ui.components.artosScaleClick
 import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
@@ -110,55 +113,69 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                HomeHeader(
-                    profile = uiState.profile,
-                    fallbackUsername = uiState.username,
-                    onOpenSettings = onOpenSettings,
-                    onLogoutClick = { showLogoutDialog = true }
-                )
+                ArtosEntrance(delayMillis = 0) {
+                    HomeHeader(
+                        profile = uiState.profile,
+                        fallbackUsername = uiState.username,
+                        onOpenSettings = onOpenSettings,
+                        onLogoutClick = { showLogoutDialog = true }
+                    )
+                }
             }
 
             item {
-                BalanceHeroCard(
-                    summary = uiState.summary,
-                    monthYearLabel = uiState.monthYearLabel
-                )
+                ArtosEntrance(delayMillis = 40) {
+                    BalanceHeroCard(
+                        summary = uiState.summary,
+                        monthYearLabel = uiState.monthYearLabel
+                    )
+                }
             }
 
             item {
-                WalletQuickStrip(
-                    wallets = uiState.wallets,
-                    onManageClick = onOpenWallets
-                )
+                ArtosEntrance(delayMillis = 80) {
+                    WalletQuickStrip(
+                        wallets = uiState.wallets,
+                        onManageClick = onOpenWallets
+                    )
+                }
             }
 
             item {
-                SavingGoalsQuickCard(
-                    goals = uiState.goals,
-                    onOpenGoals = onOpenGoals
-                )
+                ArtosEntrance(delayMillis = 120) {
+                    SavingGoalsQuickCard(
+                        goals = uiState.goals,
+                        onOpenGoals = onOpenGoals
+                    )
+                }
             }
 
             item {
-                RecurringQuickCard(
-                    activeCount = uiState.activeRecurringCount,
-                    onOpenRecurring = onOpenRecurring
-                )
+                ArtosEntrance(delayMillis = 150) {
+                    RecurringQuickCard(
+                        activeCount = uiState.activeRecurringCount,
+                        onOpenRecurring = onOpenRecurring
+                    )
+                }
             }
 
             item {
-                BudgetCard(
-                    summary = uiState.summary,
-                    onClick = onNavigateBudget
-                )
+                ArtosEntrance(delayMillis = 180) {
+                    BudgetCard(
+                        summary = uiState.summary,
+                        onClick = onNavigateBudget
+                    )
+                }
             }
 
             item {
-                RecentTransactionsCard(
-                    fullDateLabel = uiState.fullDateLabel,
-                    transactions = uiState.summary.recentTransactions,
-                    onSeeAllClick = onNavigateRiwayat
-                )
+                ArtosEntrance(delayMillis = 210) {
+                    RecentTransactionsCard(
+                        fullDateLabel = uiState.fullDateLabel,
+                        transactions = uiState.summary.recentTransactions,
+                        onSeeAllClick = onNavigateRiwayat
+                    )
+                }
             }
         }
     }
@@ -230,7 +247,7 @@ private fun HomeHeader(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onOpenSettings)
+                .artosScaleClick(pressedScale = 0.97f, onClick = onOpenSettings)
         ) {
             UserAvatar(
                 avatarPath = profile.avatarPath,
@@ -252,7 +269,8 @@ private fun HomeHeader(
                     Text(
                         text = profile.occupation,
                         fontFamily = PlusJakartaSans,
-                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
                         color = ArtosColors.TextMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -267,10 +285,10 @@ private fun HomeHeader(
             Box(
                 modifier = Modifier
                     .size(40.dp)
+                    .artosScaleClick(onClick = onOpenSettings)
                     .clip(CircleShape)
                     .background(ArtosColors.CardSurface)
-                    .border(1.dp, ArtosColors.Border, CircleShape)
-                    .clickable(onClick = onOpenSettings),
+                    .border(1.dp, ArtosColors.Border, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -284,10 +302,10 @@ private fun HomeHeader(
             Box(
                 modifier = Modifier
                     .size(40.dp)
+                    .artosScaleClick(onClick = onLogoutClick)
                     .clip(CircleShape)
                     .background(ArtosColors.CardSurface)
-                    .border(1.dp, ArtosColors.Border, CircleShape)
-                    .clickable(onClick = onLogoutClick),
+                    .border(1.dp, ArtosColors.Border, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -308,8 +326,8 @@ private fun BalanceHeroCard(
 ) {
     val s = artosStrings
     val isNegativeMonth = summary.monthlyBalance < 0
-    val heroStart = Color(0xFF306D29)
-    val heroEnd = Color(0xFF1F4B1A)
+    val heroStart = ArtosColors.HeroStart
+    val heroEnd = ArtosColors.HeroEnd
 
     Column(
         modifier = Modifier
@@ -391,6 +409,7 @@ private fun BalanceHeroCard(
                     Image(
                         painter = painterResource(id = R.drawable.ic_calendar_input),
                         contentDescription = null,
+                        colorFilter = ColorFilter.tint(Color.White),
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -532,10 +551,10 @@ private fun BudgetCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .artosScaleClick(pressedScale = 0.98f, onClick = onClick)
             .clip(RoundedCornerShape(16.dp))
             .background(ArtosColors.CardSurface)
             .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
             .padding(16.dp)
     ) {
         Row(
@@ -554,6 +573,7 @@ private fun BudgetCard(
                     Image(
                         painter = painterResource(id = R.drawable.ic_budget_active),
                         contentDescription = null,
+                        colorFilter = ColorFilter.tint(ArtosColors.PrimaryGreen),
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -648,6 +668,7 @@ private fun RecentTransactionsCard(
                     Image(
                         painter = painterResource(id = R.drawable.ic_history_active),
                         contentDescription = null,
+                        colorFilter = ColorFilter.tint(ArtosColors.PrimaryGreen),
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -664,7 +685,7 @@ private fun RecentTransactionsCard(
                         text = fullDateLabel,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         color = ArtosColors.TextMuted
                     )
                 }
@@ -676,8 +697,8 @@ private fun RecentTransactionsCard(
                 fontSize = 12.sp,
                 color = ArtosColors.PrimaryGreen,
                 modifier = Modifier
+                    .artosScaleClick(onClick = onSeeAllClick)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onSeeAllClick)
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
@@ -757,8 +778,8 @@ private fun WalletQuickStrip(
                 fontSize = 12.sp,
                 color = ArtosColors.PrimaryGreen,
                 modifier = Modifier
+                    .artosScaleClick(onClick = onManageClick)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onManageClick)
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
@@ -772,10 +793,10 @@ private fun WalletQuickStrip(
                 }
                 Row(
                     modifier = Modifier
+                        .artosScaleClick(onClick = onManageClick)
                         .clip(RoundedCornerShape(12.dp))
                         .background(ArtosColors.Background)
                         .border(1.dp, ArtosColors.Border, RoundedCornerShape(12.dp))
-                        .clickable(onClick = onManageClick)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -829,10 +850,10 @@ private fun SavingGoalsQuickCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .artosScaleClick(pressedScale = 0.98f, onClick = onOpenGoals)
             .clip(RoundedCornerShape(16.dp))
             .background(ArtosColors.CardSurface)
             .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
-            .clickable(onClick = onOpenGoals)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -897,10 +918,10 @@ private fun RecurringQuickCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .artosScaleClick(pressedScale = 0.98f, onClick = onOpenRecurring)
             .clip(RoundedCornerShape(16.dp))
             .background(ArtosColors.CardSurface)
             .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
-            .clickable(onClick = onOpenRecurring)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -983,7 +1004,8 @@ private fun RecentTransactionRow(tx: Transaction) {
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(ArtosColors.Background),
+                .background(ArtosColors.IconBoxSurface)
+                .border(1.dp, ArtosColors.Border, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -1009,7 +1031,7 @@ private fun RecentTransactionRow(tx: Transaction) {
             Text(
                 text = subtitle,
                 fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.Normal,
+                fontWeight = FontWeight.Medium,
                 fontSize = 11.sp,
                 color = ArtosColors.TextMuted,
                 maxLines = 1,

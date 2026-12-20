@@ -3,6 +3,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $CrateDir = Join-Path $RepoRoot "rust\artos-core"
 
+$prevRustflags = $env:RUSTFLAGS
 if (Test-Path "D:\rust\cargo\bin") {
     $env:RUSTUP_HOME = "D:\rust\rustup"
     $env:CARGO_HOME = "D:\rust\cargo"
@@ -22,5 +23,10 @@ try {
         throw "cargo test gagal"
     }
 } finally {
+    if ($null -eq $prevRustflags) {
+        Remove-Item Env:RUSTFLAGS -ErrorAction SilentlyContinue
+    } else {
+        $env:RUSTFLAGS = $prevRustflags
+    }
     Pop-Location
 }

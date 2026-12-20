@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.java.kalkulatorkeuangan.core.RecurringRepository
 import com.java.kalkulatorkeuangan.core.WalletRepository
+import com.java.kalkulatorkeuangan.ui.components.finishDetailScreen
+import com.java.kalkulatorkeuangan.ui.components.installBackAnimation
 import com.java.kalkulatorkeuangan.ui.recurring.RecurringScreen
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
 import com.java.kalkulatorkeuangan.utils.DateUtils
@@ -23,6 +25,7 @@ class RecurringActivity : AppCompatActivity() {
         val recurringRepository = RecurringRepository(this)
         val walletRepository = WalletRepository(this)
         val wallets = walletRepository.getWalletOverview().wallets
+        installBackAnimation(isModal = false)
 
         setContent {
             ArtosTheme {
@@ -31,7 +34,7 @@ class RecurringActivity : AppCompatActivity() {
                 RecurringScreen(
                     items = items,
                     wallets = wallets,
-                    onBack = { finish() },
+                    onBack = { finishDetailScreen() },
                     onCreate = { type, amount, category, note, walletId, frequency, nextDueIso ->
                         val res = recurringRepository.createRecurring(
                             type, amount, category, note, walletId, frequency, nextDueIso

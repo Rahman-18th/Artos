@@ -1,11 +1,14 @@
 package com.java.kalkulatorkeuangan.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,11 +26,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,21 +60,27 @@ fun ArtosBottomBar(
     modifier: Modifier = Modifier
 ) {
     val s = artosStrings
+    val isDark = ArtosColors.IsDark
+    val fabGradient = if (isDark) {
+        listOf(Color(0xFF56CC4B), Color(0xFF2B7A23))
+    } else {
+        listOf(Color(0xFF398231), Color(0xFF25591F))
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .height(92.dp),
+            .height(94.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(68.dp),
+                .height(70.dp),
             color = ArtosColors.CardSurface,
-            shadowElevation = 10.dp,
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+            shadowElevation = if (isDark) 14.dp else 10.dp,
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -75,9 +88,9 @@ fun ArtosBottomBar(
                     .border(
                         width = 1.dp,
                         color = ArtosColors.Border,
-                        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
                     )
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -95,7 +108,7 @@ fun ArtosBottomBar(
                     onClick = onSelectPengeluaran,
                     modifier = Modifier.weight(1.15f)
                 )
-                Spacer(modifier = Modifier.width(74.dp))
+                Spacer(modifier = Modifier.width(72.dp))
                 BottomNavItem(
                     label = s.navBudget,
                     iconRes = if (activeTab == ArtosTab.BUDGET) R.drawable.ic_budget_active else R.drawable.ic_budget_inactive,
@@ -118,16 +131,17 @@ fun ArtosBottomBar(
                 .align(Alignment.TopCenter)
                 .offset(y = 2.dp)
                 .size(64.dp)
+                .artosScaleClick(pressedScale = 0.90f, onClick = onAddClick)
                 .shadow(12.dp, CircleShape)
                 .clip(CircleShape)
-                .background(ArtosColors.PrimaryGreen)
-                .clickable(onClick = onAddClick),
+                .background(Brush.linearGradient(fabGradient))
+                .border(2.5.dp, ArtosColors.CardSurface, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_input),
                 contentDescription = s.addTransactionTitle,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(32.dp)
             )
         }
     }
@@ -141,29 +155,70 @@ private fun BottomNavItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val targetTint = if (active) ArtosColors.PrimaryGreen else ArtosColors.NavInactive
+    val animatedTint by animateColorAsState(
+        targetValue = targetTint,
+        animationSpec = tween(durationMillis = 200),
+        label = "navTint"
+    )
+    val animatedPillBg by animateColorAsState(
+        targetValue = if (active) ArtosColors.SoftGreen else Color.Transparent,
+        animationSpec = tween(durationMillis = 200),
+        label = "navPillBg"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (active) 1.10f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "navIconScale"
+    )
+
     Column(
         modifier = modifier
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            )
-            .padding(vertical = 4.dp),
+            .artosScaleClick(pressedScale = 0.92f, onClick = onClick)
+            .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Image(
-            painter = painterResource(id = iconRes),
-            contentDescription = label,
-            modifier = Modifier.size(24.dp)
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(animatedPillBg)
+                .then(
+                    if (active) {
+                        Modifier.border(
+                            width = 1.dp,
+                            color = ArtosColors.PrimaryGreen.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(50)
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = label,
+                colorFilter = ColorFilter.tint(animatedTint),
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    }
+            )
+        }
         Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
             fontFamily = PlusJakartaSans,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-            fontSize = 10.sp,
-            color = if (active) ArtosColors.PrimaryGreen else ArtosColors.TextPrimary,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            fontSize = 11.sp,
+            color = animatedTint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

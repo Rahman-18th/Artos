@@ -1,5 +1,7 @@
 package com.java.kalkulatorkeuangan.ui.riwayat
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +28,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,10 +42,12 @@ import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.Transaction
 import com.java.kalkulatorkeuangan.ui.components.ArtosBottomBar
 import com.java.kalkulatorkeuangan.ui.components.ArtosTab
+import com.java.kalkulatorkeuangan.ui.components.artosScaleClick
 import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
+import com.java.kalkulatorkeuangan.ui.theme.artosTextFieldColors
 import com.java.kalkulatorkeuangan.utils.CategoryUtils
 import com.java.kalkulatorkeuangan.utils.CurrencyUtils
 import com.java.kalkulatorkeuangan.utils.DateUtils
@@ -142,14 +147,7 @@ fun RiwayatScreen(
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ArtosColors.PrimaryGreen,
-                        unfocusedBorderColor = ArtosColors.Border,
-                        focusedContainerColor = ArtosColors.CardSurface,
-                        unfocusedContainerColor = ArtosColors.CardSurface,
-                        focusedTextColor = ArtosColors.TextPrimary,
-                        unfocusedTextColor = ArtosColors.TextPrimary
-                    ),
+                    colors = artosTextFieldColors(containerColor = ArtosColors.CardSurface),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -161,24 +159,29 @@ fun RiwayatScreen(
             ) {
                 items(RIWAYAT_FILTER_CHIPS) { chip ->
                     val active = chip == selectedCategory
+                    val chipBg by animateColorAsState(
+                        targetValue = if (active) ArtosColors.PrimaryGreen else ArtosColors.CardSurface,
+                        animationSpec = tween(180),
+                        label = "filterChipBg"
+                    )
                     Box(
                         modifier = Modifier
+                            .artosScaleClick { onSelectCategory(chip) }
                             .clip(RoundedCornerShape(50))
-                            .background(if (active) ArtosColors.PrimaryGreen else ArtosColors.CardSurface)
+                            .background(chipBg)
                             .border(
                                 1.dp,
                                 if (active) ArtosColors.PrimaryGreen else ArtosColors.Border,
                                 RoundedCornerShape(50)
                             )
-                            .clickable { onSelectCategory(chip) }
                             .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
                         Text(
                             text = s.translateCategory(chip),
                             fontFamily = PlusJakartaSans,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             fontSize = 12.sp,
-                            color = if (active) Color.White else ArtosColors.TextMuted
+                            color = if (active) ArtosColors.OnPrimary else ArtosColors.TextSecondary
                         )
                     }
                 }
@@ -256,10 +259,10 @@ private fun RiwayatTransactionCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .artosScaleClick(pressedScale = 0.98f, onClick = onClick)
             .clip(RoundedCornerShape(14.dp))
             .background(ArtosColors.CardSurface)
             .border(1.dp, ArtosColors.Border, RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -267,7 +270,8 @@ private fun RiwayatTransactionCard(
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(ArtosColors.Background),
+                .background(ArtosColors.IconBoxSurface)
+                .border(1.dp, ArtosColors.Border, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -291,6 +295,7 @@ private fun RiwayatTransactionCard(
             Text(
                 text = displayCategory,
                 fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Medium,
                 fontSize = 11.sp,
                 color = ArtosColors.TextMuted,
                 maxLines = 1,

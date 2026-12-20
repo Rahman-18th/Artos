@@ -45,10 +45,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.core.ArtosModels
+import com.java.kalkulatorkeuangan.ui.components.ArtosEntrance
+import com.java.kalkulatorkeuangan.ui.components.artosScaleClick
 import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
+import com.java.kalkulatorkeuangan.ui.theme.artosTextFieldColors
 import com.java.kalkulatorkeuangan.utils.CurrencyUtils
 
 private val WALLET_TYPES = listOf("Cash", "Bank", "E-Wallet", "Lainnya")
@@ -85,10 +88,10 @@ fun WalletScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
+                        .artosScaleClick(onClick = onBack)
                         .clip(RoundedCornerShape(10.dp))
                         .background(ArtosColors.CardSurface)
                         .border(1.dp, ArtosColors.Border, RoundedCornerShape(10.dp))
-                        .clickable(onClick = onBack)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -111,17 +114,17 @@ fun WalletScreen(
 
             Box(
                 modifier = Modifier
+                    .artosScaleClick { showCreateDialog = true }
                     .clip(RoundedCornerShape(12.dp))
                     .background(ArtosColors.PrimaryGreen)
-                    .clickable { showCreateDialog = true }
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = s.addWalletBtn,
                     fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = Color.White
+                    color = ArtosColors.OnPrimary
                 )
             }
         }
@@ -133,17 +136,18 @@ fun WalletScreen(
         ) {
             // Total Assets Card
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(ArtosColors.PrimaryGreen, ArtosColors.PrimaryGreenDark)
+                ArtosEntrance(delayMillis = 0) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(ArtosColors.HeroStart, ArtosColors.HeroEnd)
+                                )
                             )
-                        )
-                        .padding(20.dp)
-                ) {
+                            .padding(20.dp)
+                    ) {
                     Text(
                         text = "${s.totalAssetsPrefix} (${overview.wallets.size})",
                         fontFamily = PlusJakartaSans,
@@ -180,6 +184,7 @@ fun WalletScreen(
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
+                    }
                     }
                 }
             }
@@ -257,10 +262,10 @@ private fun WalletItemCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .artosScaleClick(pressedScale = 0.98f, onClick = onClick)
             .clip(RoundedCornerShape(16.dp))
             .background(ArtosColors.CardSurface)
             .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -346,10 +351,7 @@ private fun WalletEditorDialog(
                     label = { Text("Nama Dompet (mis. BCA, GoPay)", fontFamily = PlusJakartaSans) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ArtosColors.PrimaryGreen,
-                        unfocusedBorderColor = ArtosColors.Border
-                    ),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -369,7 +371,7 @@ private fun WalletEditorDialog(
                                 fontFamily = PlusJakartaSans,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.sp,
-                                color = if (active) Color.White else ArtosColors.TextPrimary
+                                color = if (active) ArtosColors.OnPrimary else ArtosColors.TextPrimary
                             )
                         }
                     }
@@ -386,10 +388,7 @@ private fun WalletEditorDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ArtosColors.PrimaryGreen,
-                        unfocusedBorderColor = ArtosColors.Border
-                    ),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -452,7 +451,7 @@ private fun TransferWalletDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Dari Dompet:", fontFamily = PlusJakartaSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Text("Dari Dompet:", fontFamily = PlusJakartaSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = ArtosColors.TextSecondary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(wallets) { w ->
                         val active = w.id == sourceId
@@ -464,12 +463,12 @@ private fun TransferWalletDialog(
                                 .clickable { sourceId = w.id; errorMsg = null }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Text(w.name, fontFamily = PlusJakartaSans, fontSize = 12.sp, color = if (active) Color.White else ArtosColors.TextPrimary)
+                            Text(w.name, fontFamily = PlusJakartaSans, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp, color = if (active) ArtosColors.OnPrimary else ArtosColors.TextPrimary)
                         }
                     }
                 }
 
-                Text("Ke Dompet:", fontFamily = PlusJakartaSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Text("Ke Dompet:", fontFamily = PlusJakartaSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = ArtosColors.TextSecondary)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(wallets) { w ->
                         val active = w.id == destId
@@ -481,7 +480,7 @@ private fun TransferWalletDialog(
                                 .clickable { destId = w.id; errorMsg = null }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Text(w.name, fontFamily = PlusJakartaSans, fontSize = 12.sp, color = if (active) Color.White else ArtosColors.TextPrimary)
+                            Text(w.name, fontFamily = PlusJakartaSans, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp, color = if (active) ArtosColors.OnPrimary else ArtosColors.TextPrimary)
                         }
                     }
                 }
@@ -498,6 +497,7 @@ private fun TransferWalletDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(12.dp),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -507,6 +507,7 @@ private fun TransferWalletDialog(
                     label = { Text("Catatan (Opsional)", fontFamily = PlusJakartaSans) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 

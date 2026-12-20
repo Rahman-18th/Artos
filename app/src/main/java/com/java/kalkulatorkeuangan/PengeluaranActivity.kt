@@ -15,6 +15,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.java.kalkulatorkeuangan.core.TransactionRepository
+import com.java.kalkulatorkeuangan.ui.components.ArtosTab
+import com.java.kalkulatorkeuangan.ui.components.navigateToBottomTab
+import com.java.kalkulatorkeuangan.ui.components.openModalScreen
 import com.java.kalkulatorkeuangan.ui.pengeluaran.PengeluaranScreen
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
 import com.java.kalkulatorkeuangan.utils.DateUtils
@@ -31,7 +34,7 @@ class PengeluaranActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                openBottomNavActivity(HomeActivity::class.java)
+                navigateToBottomTab(ArtosTab.PENGELUARAN, ArtosTab.HOME, HomeActivity::class.java)
             }
         })
 
@@ -79,21 +82,20 @@ class PengeluaranActivity : AppCompatActivity() {
                         analysis = transactionRepository.getExpenseAnalysis(m, y)
                         insights = transactionRepository.getFinancialInsights(m, y)
                     },
-                    onNavigateHome = { openBottomNavActivity(HomeActivity::class.java) },
-                    onNavigateBudget = { openBottomNavActivity(BudgetActivity::class.java) },
-                    onNavigateRiwayat = { openBottomNavActivity(RiwayatActivity::class.java) },
+                    onNavigateHome = {
+                        navigateToBottomTab(ArtosTab.PENGELUARAN, ArtosTab.HOME, HomeActivity::class.java)
+                    },
+                    onNavigateBudget = {
+                        navigateToBottomTab(ArtosTab.PENGELUARAN, ArtosTab.BUDGET, BudgetActivity::class.java)
+                    },
+                    onNavigateRiwayat = {
+                        navigateToBottomTab(ArtosTab.PENGELUARAN, ArtosTab.RIWAYAT, RiwayatActivity::class.java)
+                    },
                     onAddTransaction = {
-                        startActivity(Intent(applicationContext, TambahTransaksiActivity::class.java))
+                        openModalScreen(Intent(this@PengeluaranActivity, TambahTransaksiActivity::class.java))
                     }
                 )
             }
         }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun openBottomNavActivity(destination: Class<*>) {
-        startActivity(Intent(applicationContext, destination))
-        overridePendingTransition(0, 0)
-        finish()
     }
 }

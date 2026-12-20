@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import com.java.kalkulatorkeuangan.core.TransactionRepository
 import com.java.kalkulatorkeuangan.core.WalletRepository
+import com.java.kalkulatorkeuangan.ui.components.finishDetailScreen
+import com.java.kalkulatorkeuangan.ui.components.installBackAnimation
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
 import com.java.kalkulatorkeuangan.ui.transaction.TransactionFormScreen
 import com.java.kalkulatorkeuangan.utils.CategoryUtils
@@ -53,6 +55,7 @@ class UpdateTransaksiActivity : AppCompatActivity() {
         } else {
             tx.category.ifBlank { CategoryUtils.CATEGORY_LAINNYA }
         }
+        installBackAnimation(isModal = false)
 
         setContent {
             ArtosTheme {
@@ -75,18 +78,18 @@ class UpdateTransaksiActivity : AppCompatActivity() {
                         if (ok) {
                             Toast.makeText(this@UpdateTransaksiActivity, "Transaksi berhasil diperbarui", Toast.LENGTH_SHORT).show()
                             setResult(RESULT_OK)
-                            finish()
+                            finishDetailScreen()
                         } else {
                             Toast.makeText(this@UpdateTransaksiActivity, "Gagal memperbarui transaksi", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    onCancel = { finish() },
+                    onCancel = { finishDetailScreen() },
                     onDelete = {
                         val ok = transactionRepository.deleteTransaction(transactionId)
                         if (ok) {
                             Toast.makeText(this@UpdateTransaksiActivity, "Transaksi berhasil dihapus", Toast.LENGTH_SHORT).show()
                             setResult(RESULT_OK)
-                            finish()
+                            finishDetailScreen()
                         } else {
                             Toast.makeText(this@UpdateTransaksiActivity, "Gagal menghapus transaksi", Toast.LENGTH_SHORT).show()
                         }

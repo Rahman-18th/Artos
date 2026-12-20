@@ -18,6 +18,9 @@ import com.java.kalkulatorkeuangan.core.ArtosModels
 import com.java.kalkulatorkeuangan.core.BudgetRepository
 import com.java.kalkulatorkeuangan.core.TransactionRepository
 import com.java.kalkulatorkeuangan.ui.budget.BudgetScreen
+import com.java.kalkulatorkeuangan.ui.components.ArtosTab
+import com.java.kalkulatorkeuangan.ui.components.navigateToBottomTab
+import com.java.kalkulatorkeuangan.ui.components.openModalScreen
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
 import java.util.Calendar
 
@@ -34,7 +37,7 @@ class BudgetActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                openBottomNavActivity(HomeActivity::class.java)
+                navigateToBottomTab(ArtosTab.BUDGET, ArtosTab.HOME, HomeActivity::class.java)
             }
         })
 
@@ -104,11 +107,17 @@ class BudgetActivity : AppCompatActivity() {
                         categoryBudgets = loadCategoryBudgets()
                         Toast.makeText(this@BudgetActivity, "Saldo berhasil direset", Toast.LENGTH_SHORT).show()
                     },
-                    onNavigateHome = { openBottomNavActivity(HomeActivity::class.java) },
-                    onNavigatePengeluaran = { openBottomNavActivity(PengeluaranActivity::class.java) },
-                    onNavigateRiwayat = { openBottomNavActivity(RiwayatActivity::class.java) },
+                    onNavigateHome = {
+                        navigateToBottomTab(ArtosTab.BUDGET, ArtosTab.HOME, HomeActivity::class.java)
+                    },
+                    onNavigatePengeluaran = {
+                        navigateToBottomTab(ArtosTab.BUDGET, ArtosTab.PENGELUARAN, PengeluaranActivity::class.java)
+                    },
+                    onNavigateRiwayat = {
+                        navigateToBottomTab(ArtosTab.BUDGET, ArtosTab.RIWAYAT, RiwayatActivity::class.java)
+                    },
                     onAddTransaction = {
-                        startActivity(Intent(applicationContext, TambahTransaksiActivity::class.java))
+                        openModalScreen(Intent(this@BudgetActivity, TambahTransaksiActivity::class.java))
                     }
                 )
             }
@@ -123,12 +132,5 @@ class BudgetActivity : AppCompatActivity() {
     private fun loadCategoryBudgets(): List<ArtosModels.CategoryBudgetItem> {
         val now = Calendar.getInstance()
         return budgetRepository.getCategoryBudgets(now.get(Calendar.MONTH) + 1, now.get(Calendar.YEAR))
-    }
-
-    @Suppress("DEPRECATION")
-    private fun openBottomNavActivity(destination: Class<*>) {
-        startActivity(Intent(applicationContext, destination))
-        overridePendingTransition(0, 0)
-        finish()
     }
 }

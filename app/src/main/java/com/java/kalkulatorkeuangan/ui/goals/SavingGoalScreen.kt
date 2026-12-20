@@ -48,10 +48,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.core.ArtosModels
+import com.java.kalkulatorkeuangan.ui.components.ArtosEntrance
+import com.java.kalkulatorkeuangan.ui.components.artosScaleClick
 import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
+import com.java.kalkulatorkeuangan.ui.theme.artosTextFieldColors
 import com.java.kalkulatorkeuangan.utils.CurrencyUtils
 import com.java.kalkulatorkeuangan.utils.DateUtils
 import java.util.Calendar
@@ -92,10 +95,10 @@ fun SavingGoalScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
+                        .artosScaleClick(onClick = onBack)
                         .clip(RoundedCornerShape(10.dp))
                         .background(ArtosColors.CardSurface)
                         .border(1.dp, ArtosColors.Border, RoundedCornerShape(10.dp))
-                        .clickable(onClick = onBack)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -118,17 +121,17 @@ fun SavingGoalScreen(
 
             Box(
                 modifier = Modifier
+                    .artosScaleClick { showCreateDialog = true }
                     .clip(RoundedCornerShape(12.dp))
                     .background(ArtosColors.PrimaryGreen)
-                    .clickable { showCreateDialog = true }
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = s.addGoalBtn,
                     fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = Color.White
+                    color = ArtosColors.OnPrimary
                 )
             }
         }
@@ -140,17 +143,18 @@ fun SavingGoalScreen(
         ) {
             // Summary Card
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(ArtosColors.PrimaryGreen, ArtosColors.PrimaryGreenDark)
+                ArtosEntrance(delayMillis = 0) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(ArtosColors.HeroStart, ArtosColors.HeroEnd)
+                                )
                             )
-                        )
-                        .padding(20.dp)
-                ) {
+                            .padding(20.dp)
+                    ) {
                     Text(
                         text = "Total Terkumpul ($completedCount/${goals.size} Tercapai)",
                         fontFamily = PlusJakartaSans,
@@ -173,6 +177,7 @@ fun SavingGoalScreen(
                         fontSize = 12.sp,
                         color = Color.White.copy(alpha = 0.82f)
                     )
+                    }
                 }
             }
 
@@ -355,16 +360,19 @@ private fun SavingGoalCard(
             }
             Button(
                 onClick = onDepositClick,
-                colors = ButtonDefaults.buttonColors(containerColor = ArtosColors.PrimaryGreen),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ArtosColors.PrimaryGreen,
+                    contentColor = ArtosColors.OnPrimary
+                ),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
                     text = "+ Setor",
                     fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = Color.White
+                    color = ArtosColors.OnPrimary
                 )
             }
         }
@@ -398,7 +406,7 @@ private fun CreateGoalDialog(
         onDismissRequest = onDismiss,
         containerColor = ArtosColors.CardSurface,
         title = {
-            Text("Buat Target Tabungan", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
+            Text("Buat Target Tabungan", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.TextPrimary)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -408,7 +416,7 @@ private fun CreateGoalDialog(
                     label = { Text("Nama Target (mis. Dana Darurat)", fontFamily = PlusJakartaSans) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ArtosColors.PrimaryGreen),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -423,7 +431,7 @@ private fun CreateGoalDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ArtosColors.PrimaryGreen),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
@@ -491,7 +499,7 @@ private fun DepositGoalDialog(
         onDismissRequest = onDismiss,
         containerColor = ArtosColors.CardSurface,
         title = {
-            Text("Setor ke ${goal.name}", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
+            Text("Setor ke ${goal.name}", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.TextPrimary)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -513,6 +521,7 @@ private fun DepositGoalDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(12.dp),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -521,6 +530,7 @@ private fun DepositGoalDialog(
                     label = { Text("Catatan (Opsional)", fontFamily = PlusJakartaSans) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (!errorMsg.isNullOrBlank()) {

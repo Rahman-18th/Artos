@@ -42,9 +42,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.R
+import com.java.kalkulatorkeuangan.ui.components.ArtosEntrance
 import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
+import com.java.kalkulatorkeuangan.ui.theme.artosTextFieldColors
 
 @Composable
 fun LoginScreen(
@@ -128,14 +130,7 @@ fun LoginScreen(
                 onValueChange = { username = it },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ArtosColors.PrimaryGreen,
-                    unfocusedBorderColor = ArtosColors.Border,
-                    focusedContainerColor = ArtosColors.Background,
-                    unfocusedContainerColor = ArtosColors.Background,
-                    focusedTextColor = ArtosColors.TextPrimary,
-                    unfocusedTextColor = ArtosColors.TextPrimary
-                ),
+                colors = artosTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -168,14 +163,7 @@ fun LoginScreen(
                     )
                 },
                 shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ArtosColors.PrimaryGreen,
-                    unfocusedBorderColor = ArtosColors.Border,
-                    focusedContainerColor = ArtosColors.Background,
-                    unfocusedContainerColor = ArtosColors.Background,
-                    focusedTextColor = ArtosColors.TextPrimary,
-                    unfocusedTextColor = ArtosColors.TextPrimary
-                ),
+                colors = artosTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -194,7 +182,10 @@ fun LoginScreen(
 
             Button(
                 onClick = { onSubmit(username.trim(), password.trim()) },
-                colors = ButtonDefaults.buttonColors(containerColor = ArtosColors.PrimaryGreen),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ArtosColors.PrimaryGreen,
+                    contentColor = ArtosColors.OnPrimary
+                ),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -205,7 +196,7 @@ fun LoginScreen(
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
-                    color = Color.White
+                    color = ArtosColors.OnPrimary
                 )
             }
         }

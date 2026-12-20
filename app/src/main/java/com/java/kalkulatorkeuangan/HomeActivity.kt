@@ -18,6 +18,10 @@ import com.java.kalkulatorkeuangan.core.RecurringRepository
 import com.java.kalkulatorkeuangan.core.SavingGoalRepository
 import com.java.kalkulatorkeuangan.core.TransactionRepository
 import com.java.kalkulatorkeuangan.core.WalletRepository
+import com.java.kalkulatorkeuangan.ui.components.ArtosTab
+import com.java.kalkulatorkeuangan.ui.components.navigateToBottomTab
+import com.java.kalkulatorkeuangan.ui.components.openDetailScreen
+import com.java.kalkulatorkeuangan.ui.components.openModalScreen
 import com.java.kalkulatorkeuangan.ui.home.HomeScreen
 import com.java.kalkulatorkeuangan.ui.home.HomeUiState
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
@@ -73,23 +77,29 @@ class HomeActivity : AppCompatActivity() {
 
                 HomeScreen(
                     uiState = uiState,
-                    onNavigatePengeluaran = { openBottomNavActivity(PengeluaranActivity::class.java) },
-                    onNavigateBudget = { openBottomNavActivity(BudgetActivity::class.java) },
-                    onNavigateRiwayat = { openBottomNavActivity(RiwayatActivity::class.java) },
+                    onNavigatePengeluaran = {
+                        navigateToBottomTab(ArtosTab.HOME, ArtosTab.PENGELUARAN, PengeluaranActivity::class.java)
+                    },
+                    onNavigateBudget = {
+                        navigateToBottomTab(ArtosTab.HOME, ArtosTab.BUDGET, BudgetActivity::class.java)
+                    },
+                    onNavigateRiwayat = {
+                        navigateToBottomTab(ArtosTab.HOME, ArtosTab.RIWAYAT, RiwayatActivity::class.java)
+                    },
                     onOpenWallets = {
-                        startActivity(Intent(applicationContext, WalletActivity::class.java))
+                        openDetailScreen(Intent(this@HomeActivity, WalletActivity::class.java))
                     },
                     onOpenGoals = {
-                        startActivity(Intent(applicationContext, SavingGoalActivity::class.java))
+                        openDetailScreen(Intent(this@HomeActivity, SavingGoalActivity::class.java))
                     },
                     onOpenRecurring = {
-                        startActivity(Intent(applicationContext, RecurringActivity::class.java))
+                        openDetailScreen(Intent(this@HomeActivity, RecurringActivity::class.java))
                     },
                     onOpenSettings = {
-                        startActivity(Intent(applicationContext, SettingsActivity::class.java))
+                        openDetailScreen(Intent(this@HomeActivity, SettingsActivity::class.java))
                     },
                     onAddTransaction = {
-                        startActivity(Intent(applicationContext, TambahTransaksiActivity::class.java))
+                        openModalScreen(Intent(this@HomeActivity, TambahTransaksiActivity::class.java))
                     },
                     onConfirmLogout = {
                         session.logout()
@@ -132,12 +142,5 @@ class HomeActivity : AppCompatActivity() {
             goals = goals,
             activeRecurringCount = activeRecurringCount
         )
-    }
-
-    @Suppress("DEPRECATION")
-    private fun openBottomNavActivity(destination: Class<*>) {
-        startActivity(Intent(applicationContext, destination))
-        overridePendingTransition(0, 0)
-        finish()
     }
 }

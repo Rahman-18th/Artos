@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.java.kalkulatorkeuangan.core.WalletRepository
+import com.java.kalkulatorkeuangan.ui.components.finishDetailScreen
+import com.java.kalkulatorkeuangan.ui.components.installBackAnimation
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
 import com.java.kalkulatorkeuangan.ui.wallet.WalletScreen
 import com.java.kalkulatorkeuangan.utils.DateUtils
@@ -20,6 +22,7 @@ class WalletActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val walletRepository = WalletRepository(this)
+        installBackAnimation(isModal = false)
 
         setContent {
             ArtosTheme {
@@ -27,7 +30,7 @@ class WalletActivity : AppCompatActivity() {
 
                 WalletScreen(
                     overview = overview,
-                    onBack = { finish() },
+                    onBack = { finishDetailScreen() },
                     onCreateWallet = { name, type, initBal ->
                         val res = walletRepository.createWallet(name, type, initBal)
                         if (res.success) {

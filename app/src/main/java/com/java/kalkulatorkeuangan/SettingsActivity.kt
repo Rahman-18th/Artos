@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.java.kalkulatorkeuangan.core.AppPreferences
 import com.java.kalkulatorkeuangan.core.ProfileRepository
+import com.java.kalkulatorkeuangan.ui.components.finishDetailScreen
+import com.java.kalkulatorkeuangan.ui.components.installBackAnimation
 import com.java.kalkulatorkeuangan.ui.i18n.dictionaryForCode
 import com.java.kalkulatorkeuangan.ui.settings.SettingsScreen
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
@@ -23,6 +25,7 @@ class SettingsActivity : AppCompatActivity() {
         val profileRepository = ProfileRepository(this)
         val session = SessionManager(this)
         AppPreferences.ensureInitialized(this)
+        installBackAnimation(isModal = false)
 
         setContent {
             ArtosTheme {
@@ -32,7 +35,7 @@ class SettingsActivity : AppCompatActivity() {
                     profile = profile,
                     currentThemeMode = AppPreferences.themeMode,
                     currentLanguageCode = AppPreferences.languageCode,
-                    onBack = { finish() },
+                    onBack = { finishDetailScreen() },
                     onPickAvatar = { uri ->
                         val newPath = profileRepository.saveAvatarFromUri(uri, profile.avatarPath)
                         profile = profileRepository.updateProfile(

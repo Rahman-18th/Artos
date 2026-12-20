@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- White bottom half / full rounded base -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M10,4h28c3.31,0 6,2.69 6,6v28c0,3.31 -2.69,6 -6,6H10c-3.31,0 -6,-2.69 -6,-6V10c0,-3.31 2.69,-6 6,-6z" />
+
+    <!-- Red top half (Merah) -->
+    <path
+        android:fillColor="#E11D2A"
+        android:pathData="M10,4h28c3.31,0 6,2.69 6,6v14H4V10c0,-3.31 2.69,-6 6,-6z" />
+
+    <!-- Subtle crisp frame so white half is visible on both light & dark surfaces -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeWidth="1.5"
+        android:strokeColor="#94A3B8"
+        android:strokeAlpha="0.45"
+        android:pathData="M10,4.75h28c2.9,0 5.25,2.35 5.25,5.25v28c0,2.9 -2.35,5.25 -5.25,5.25H10c-2.9,0 -5.25,-2.35 -5.25,-5.25V10c0,-2.9 2.35,-5.25 5.25,-5.25z" />
+</vector>

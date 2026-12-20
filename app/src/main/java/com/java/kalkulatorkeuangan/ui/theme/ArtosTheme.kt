@@ -2,6 +2,8 @@ package com.java.kalkulatorkeuangan.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -22,13 +24,18 @@ data class ArtosColorPalette(
     val isDark: Boolean,
     val background: Color,
     val cardSurface: Color,
+    val iconBoxSurface: Color,
     val border: Color,
     val primaryGreen: Color,
     val primaryGreenDark: Color,
+    val onPrimary: Color,
+    val heroStart: Color,
+    val heroEnd: Color,
     val softGreen: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val textMuted: Color,
+    val navInactive: Color,
     val dangerRed: Color,
     val softRed: Color,
     val progressOrange: Color,
@@ -39,34 +46,44 @@ private val LightArtosPalette = ArtosColorPalette(
     isDark = false,
     background = Color(0xFFFFFDF7),
     cardSurface = Color(0xFFFFFFFF),
-    border = Color(0xFFEDEDE8),
+    iconBoxSurface = Color(0xFFF3F1E8),
+    border = Color(0xFFE3E5DD),
     primaryGreen = Color(0xFF306D29),
     primaryGreenDark = Color(0xFF23521E),
+    onPrimary = Color.White,
+    heroStart = Color(0xFF306D29),
+    heroEnd = Color(0xFF1F4B1A),
     softGreen = Color(0xFFD8EFD4),
-    textPrimary = Color(0xFF262A24),
-    textSecondary = Color(0xFF666666),
-    textMuted = Color(0xFF8A8F83),
+    textPrimary = Color(0xFF222620),
+    textSecondary = Color(0xFF535950),
+    textMuted = Color(0xFF6F766B),
+    navInactive = Color(0xFF525A4F),
     dangerRed = Color(0xFFB3261E),
     softRed = Color(0xFFFFDAD6),
     progressOrange = Color(0xFFFFA43C),
-    progressTrack = Color(0xFFD9D9D9)
+    progressTrack = Color(0xFFD9DDD6)
 )
 
 private val DarkArtosPalette = ArtosColorPalette(
     isDark = true,
-    background = Color(0xFF111510),
-    cardSurface = Color(0xFF1B211A),
-    border = Color(0xFF2B3329),
-    primaryGreen = Color(0xFF56B84C),
-    primaryGreenDark = Color(0xFF2E6E27),
-    softGreen = Color(0xFF223A20),
-    textPrimary = Color(0xFFECEFE9),
-    textSecondary = Color(0xFFB7BEB3),
-    textMuted = Color(0xFF8A9286),
-    dangerRed = Color(0xFFFF6B60),
-    softRed = Color(0xFF42201E),
-    progressOrange = Color(0xFFFFB259),
-    progressTrack = Color(0xFF2F372E)
+    background = Color(0xFF0D130D),
+    cardSurface = Color(0xFF182218),
+    iconBoxSurface = Color(0xFF263526),
+    border = Color(0xFF3D503C),
+    primaryGreen = Color(0xFF6AE35E),
+    primaryGreenDark = Color(0xFF2C6B25),
+    onPrimary = Color(0xFF062004),
+    heroStart = Color(0xFF2C6E25),
+    heroEnd = Color(0xFF1B4517),
+    softGreen = Color(0xFF233E21),
+    textPrimary = Color(0xFFF7FAF6),
+    textSecondary = Color(0xFFDCE5DA),
+    textMuted = Color(0xFFBAC7B8),
+    navInactive = Color(0xFFD5E0D3),
+    dangerRed = Color(0xFFFF827A),
+    softRed = Color(0xFF4C2220),
+    progressOrange = Color(0xFFFFC16B),
+    progressTrack = Color(0xFF354534)
 )
 
 val LocalArtosColors = staticCompositionLocalOf { LightArtosPalette }
@@ -78,12 +95,20 @@ object ArtosColors {
         @Composable get() = LocalArtosColors.current.background
     val CardSurface: Color
         @Composable get() = LocalArtosColors.current.cardSurface
+    val IconBoxSurface: Color
+        @Composable get() = LocalArtosColors.current.iconBoxSurface
     val Border: Color
         @Composable get() = LocalArtosColors.current.border
     val PrimaryGreen: Color
         @Composable get() = LocalArtosColors.current.primaryGreen
     val PrimaryGreenDark: Color
         @Composable get() = LocalArtosColors.current.primaryGreenDark
+    val OnPrimary: Color
+        @Composable get() = LocalArtosColors.current.onPrimary
+    val HeroStart: Color
+        @Composable get() = LocalArtosColors.current.heroStart
+    val HeroEnd: Color
+        @Composable get() = LocalArtosColors.current.heroEnd
     val SoftGreen: Color
         @Composable get() = LocalArtosColors.current.softGreen
     val TextPrimary: Color
@@ -92,6 +117,8 @@ object ArtosColors {
         @Composable get() = LocalArtosColors.current.textSecondary
     val TextMuted: Color
         @Composable get() = LocalArtosColors.current.textMuted
+    val NavInactive: Color
+        @Composable get() = LocalArtosColors.current.navInactive
     val DangerRed: Color
         @Composable get() = LocalArtosColors.current.dangerRed
     val SoftRed: Color
@@ -101,6 +128,25 @@ object ArtosColors {
     val ProgressTrack: Color
         @Composable get() = LocalArtosColors.current.progressTrack
 }
+
+@Composable
+fun artosTextFieldColors(
+    containerColor: Color = ArtosColors.Background
+): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = ArtosColors.PrimaryGreen,
+    unfocusedBorderColor = ArtosColors.Border,
+    focusedContainerColor = containerColor,
+    unfocusedContainerColor = containerColor,
+    focusedTextColor = ArtosColors.TextPrimary,
+    unfocusedTextColor = ArtosColors.TextPrimary,
+    focusedLabelColor = ArtosColors.PrimaryGreen,
+    unfocusedLabelColor = ArtosColors.TextSecondary,
+    focusedPlaceholderColor = ArtosColors.TextMuted,
+    unfocusedPlaceholderColor = ArtosColors.TextMuted,
+    focusedPrefixColor = ArtosColors.TextPrimary,
+    unfocusedPrefixColor = ArtosColors.TextPrimary,
+    cursorColor = ArtosColors.PrimaryGreen
+)
 
 val PlusJakartaSans = FontFamily(
     Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
@@ -117,22 +163,24 @@ val RobotoNumbers = FontFamily(
 
 private val ArtosLightColorScheme = lightColorScheme(
     primary = LightArtosPalette.primaryGreen,
-    onPrimary = Color.White,
+    onPrimary = LightArtosPalette.onPrimary,
     background = LightArtosPalette.background,
     onBackground = LightArtosPalette.textPrimary,
     surface = LightArtosPalette.cardSurface,
     onSurface = LightArtosPalette.textPrimary,
+    onSurfaceVariant = LightArtosPalette.textSecondary,
     outline = LightArtosPalette.border,
     error = LightArtosPalette.dangerRed,
 )
 
 private val ArtosDarkColorScheme = darkColorScheme(
     primary = DarkArtosPalette.primaryGreen,
-    onPrimary = Color(0xFF0A1F08),
+    onPrimary = DarkArtosPalette.onPrimary,
     background = DarkArtosPalette.background,
     onBackground = DarkArtosPalette.textPrimary,
     surface = DarkArtosPalette.cardSurface,
     onSurface = DarkArtosPalette.textPrimary,
+    onSurfaceVariant = DarkArtosPalette.textSecondary,
     outline = DarkArtosPalette.border,
     error = DarkArtosPalette.dangerRed,
 )

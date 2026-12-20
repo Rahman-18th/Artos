@@ -55,11 +55,14 @@ import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.R
 import com.java.kalkulatorkeuangan.core.ArtosModels
 import com.java.kalkulatorkeuangan.ui.components.ArtosBottomBar
+import com.java.kalkulatorkeuangan.ui.components.ArtosEntrance
 import com.java.kalkulatorkeuangan.ui.components.ArtosTab
+import com.java.kalkulatorkeuangan.ui.components.artosScaleClick
 import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
+import com.java.kalkulatorkeuangan.ui.theme.artosTextFieldColors
 import com.java.kalkulatorkeuangan.utils.CategoryUtils
 import com.java.kalkulatorkeuangan.utils.CurrencyUtils
 import java.util.Locale
@@ -150,8 +153,8 @@ fun BudgetScreen(
                         color = ArtosColors.PrimaryGreen,
                         textDecoration = TextDecoration.Underline,
                         modifier = Modifier
+                            .artosScaleClick { showEditCard = !showEditCard }
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { showEditCard = !showEditCard }
                             .padding(horizontal = 6.dp, vertical = 4.dp)
                     )
                 }
@@ -192,14 +195,7 @@ fun BudgetScreen(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = ArtosColors.PrimaryGreen,
-                                unfocusedBorderColor = ArtosColors.Border,
-                                focusedContainerColor = ArtosColors.Background,
-                                unfocusedContainerColor = ArtosColors.Background,
-                                focusedTextColor = ArtosColors.TextPrimary,
-                                unfocusedTextColor = ArtosColors.TextPrimary
-                            ),
+                            colors = artosTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -226,15 +222,18 @@ fun BudgetScreen(
                                         showEditCard = false
                                     }
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = ArtosColors.PrimaryGreen),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ArtosColors.PrimaryGreen,
+                                    contentColor = ArtosColors.OnPrimary
+                                ),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
                                     text = s.save,
                                     fontFamily = PlusJakartaSans,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
+                                    fontWeight = FontWeight.Bold,
+                                    color = ArtosColors.OnPrimary
                                 )
                             }
                         }
@@ -243,14 +242,15 @@ fun BudgetScreen(
             }
 
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(ArtosColors.CardSurface)
-                        .border(1.dp, ArtosColors.Border, RoundedCornerShape(20.dp))
-                        .padding(20.dp)
-                ) {
+                ArtosEntrance(delayMillis = 40) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(ArtosColors.CardSurface)
+                            .border(1.dp, ArtosColors.Border, RoundedCornerShape(20.dp))
+                            .padding(20.dp)
+                    ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -332,10 +332,13 @@ fun BudgetScreen(
                         )
                     }
                 }
+                }
             }
 
             item {
-                BudgetStatusCard(status = summary.status)
+                ArtosEntrance(delayMillis = 80) {
+                    BudgetStatusCard(status = summary.status)
+                }
             }
 
             item {
@@ -353,17 +356,17 @@ fun BudgetScreen(
                     )
                     Box(
                         modifier = Modifier
+                            .artosScaleClick { showAddCategoryDialog = true }
                             .clip(RoundedCornerShape(10.dp))
                             .background(ArtosColors.PrimaryGreen)
-                            .clickable { showAddCategoryDialog = true }
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = s.setCategoryBtn,
                             fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
-                            color = Color.White
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = ArtosColors.OnPrimary
                         )
                     }
                 }
@@ -516,6 +519,7 @@ private fun CategoryBudgetCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .artosScaleClick(pressedScale = 0.98f, onClick = onClick)
             .clip(RoundedCornerShape(16.dp))
             .background(ArtosColors.CardSurface)
             .border(
@@ -523,7 +527,6 @@ private fun CategoryBudgetCard(
                 color = if (item.status == "exceeded") ArtosColors.DangerRed.copy(alpha = 0.45f) else ArtosColors.Border,
                 shape = RoundedCornerShape(16.dp)
             )
-            .clickable(onClick = onClick)
             .padding(14.dp)
     ) {
         Row(
@@ -534,7 +537,8 @@ private fun CategoryBudgetCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(ArtosColors.Background),
+                    .background(ArtosColors.IconBoxSurface)
+                    .border(1.dp, ArtosColors.Border, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -665,7 +669,7 @@ private fun CategoryBudgetEditorDialog(
                                     fontFamily = PlusJakartaSans,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.sp,
-                                    color = if (active) Color.White else ArtosColors.TextPrimary
+                                    color = if (active) ArtosColors.OnPrimary else ArtosColors.TextPrimary
                                 )
                             }
                         }
@@ -684,6 +688,7 @@ private fun CategoryBudgetEditorDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(12.dp),
+                    colors = artosTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 

@@ -55,7 +55,7 @@ fun UserAvatar(
             .clip(CircleShape)
             .background(
                 Brush.linearGradient(
-                    listOf(ArtosColors.PrimaryGreen, ArtosColors.PrimaryGreenDark)
+                    listOf(ArtosColors.HeroStart, ArtosColors.HeroEnd)
                 )
             )
             .border(1.5.dp, ArtosColors.Border, CircleShape),

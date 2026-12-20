@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import com.java.kalkulatorkeuangan.core.TransactionRepository
 import com.java.kalkulatorkeuangan.core.WalletRepository
+import com.java.kalkulatorkeuangan.ui.components.finishModalScreen
+import com.java.kalkulatorkeuangan.ui.components.installBackAnimation
 import com.java.kalkulatorkeuangan.ui.theme.ArtosTheme
 import com.java.kalkulatorkeuangan.ui.transaction.TransactionFormScreen
 import com.java.kalkulatorkeuangan.utils.CategoryUtils
@@ -21,6 +23,7 @@ class TambahTransaksiActivity : AppCompatActivity() {
         val wallets = walletRepository.getWalletOverview().wallets
         val defaultWalletId = wallets.firstOrNull()?.id ?: 1L
         val today = Calendar.getInstance()
+        installBackAnimation(isModal = true)
 
         setContent {
             ArtosTheme {
@@ -42,12 +45,12 @@ class TambahTransaksiActivity : AppCompatActivity() {
                         )
                         if (ok) {
                             Toast.makeText(this@TambahTransaksiActivity, "Berhasil disimpan", Toast.LENGTH_SHORT).show()
-                            finish()
+                            finishModalScreen()
                         } else {
                             Toast.makeText(this@TambahTransaksiActivity, "Gagal menyimpan", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    onCancel = { finish() }
+                    onCancel = { finishModalScreen() }
                 )
             }
         }
