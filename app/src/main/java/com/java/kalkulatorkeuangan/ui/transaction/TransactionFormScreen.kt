@@ -19,15 +19,18 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -55,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.R
 import com.java.kalkulatorkeuangan.core.ArtosModels
+import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
@@ -64,23 +68,23 @@ import com.java.kalkulatorkeuangan.utils.DateUtils
 
 private data class CategoryTile(
     val name: String,
-    @DrawableRes val activeIcon: Int,
-    @DrawableRes val inactiveIcon: Int,
+    @param:DrawableRes val activeIcon: Int,
+    @param:DrawableRes val inactiveIcon: Int,
     val accentColor: Color
 )
 
 private val ALL_CATEGORY_TILES = listOf(
-    CategoryTile(CategoryUtils.CATEGORY_PEMASUKAN, R.drawable.ic_category_income_active, R.drawable.ic_category_income_inactive, Color(0xFF306D29)),
-    CategoryTile(CategoryUtils.CATEGORY_MAKANAN, R.drawable.ic_category_food_active, R.drawable.ic_category_food_inactive, Color(0xFF8A4600)),
-    CategoryTile("Camilan", R.drawable.ic_category_snack_active, R.drawable.ic_category_snack_inactive, Color(0xFF0053A4)),
-    CategoryTile("Belanja", R.drawable.ic_category_shopping_active, R.drawable.ic_category_shopping_inactive, Color(0xFF6E28A8)),
-    CategoryTile("Tagihan", R.drawable.ic_category_bill_active, R.drawable.ic_category_bill_inactive, Color(0xFFB3261E)),
-    CategoryTile("Kesehatan", R.drawable.ic_category_health_active, R.drawable.ic_category_health_inactive, Color(0xFF00796B)),
-    CategoryTile("Edukasi", R.drawable.ic_category_education_active, R.drawable.ic_category_education_inactive, Color(0xFF0076A8)),
-    CategoryTile("Hiburan", R.drawable.ic_category_entertainment_active, R.drawable.ic_category_entertainment_inactive, Color(0xFFC2185B)),
-    CategoryTile("Tabungan", R.drawable.ic_category_savings_active, R.drawable.ic_category_savings_inactive, Color(0xFF8A6D00)),
-    CategoryTile("Sewa Kos", R.drawable.ic_category_house_active, R.drawable.ic_category_house_inactive, Color(0xFF5145B5)),
-    CategoryTile(CategoryUtils.CATEGORY_LAINNYA, R.drawable.ic_category_other_active, R.drawable.ic_category_other_inactive, Color(0xFF555C50)),
+    CategoryTile(CategoryUtils.CATEGORY_PEMASUKAN, R.drawable.ic_category_income_active, R.drawable.ic_category_income_inactive, Color(0xFF2E7D32)),
+    CategoryTile(CategoryUtils.CATEGORY_MAKANAN, R.drawable.ic_category_food_active, R.drawable.ic_category_food_inactive, Color(0xFFE65100)),
+    CategoryTile("Camilan", R.drawable.ic_category_snack_active, R.drawable.ic_category_snack_inactive, Color(0xFF0277BD)),
+    CategoryTile("Belanja", R.drawable.ic_category_shopping_active, R.drawable.ic_category_shopping_inactive, Color(0xFF7B1FA2)),
+    CategoryTile("Tagihan", R.drawable.ic_category_bill_active, R.drawable.ic_category_bill_inactive, Color(0xFFC62828)),
+    CategoryTile("Kesehatan", R.drawable.ic_category_health_active, R.drawable.ic_category_health_inactive, Color(0xFF00897B)),
+    CategoryTile("Edukasi", R.drawable.ic_category_education_active, R.drawable.ic_category_education_inactive, Color(0xFF1565C0)),
+    CategoryTile("Hiburan", R.drawable.ic_category_entertainment_active, R.drawable.ic_category_entertainment_inactive, Color(0xFFD81B60)),
+    CategoryTile("Tabungan", R.drawable.ic_category_savings_active, R.drawable.ic_category_savings_inactive, Color(0xFFF9A825)),
+    CategoryTile("Sewa Kos", R.drawable.ic_category_house_active, R.drawable.ic_category_house_inactive, Color(0xFF5E35B1)),
+    CategoryTile(CategoryUtils.CATEGORY_LAINNYA, R.drawable.ic_category_other_active, R.drawable.ic_category_other_inactive, Color(0xFF546E7A)),
 )
 
 @Composable
@@ -101,6 +105,8 @@ fun TransactionFormScreen(
     onDelete: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val s = artosStrings
+    val isDark = ArtosColors.IsDark
 
     var selectedType by remember { mutableStateOf(initialType) }
     var selectedWalletId by remember {
@@ -133,6 +139,8 @@ fun TransactionFormScreen(
         ).show()
     }
 
+    val localizedTitle = if (isEditMode) s.editTransactionTitle else s.addTransactionTitle
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -145,7 +153,7 @@ fun TransactionFormScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = screenTitle,
+            text = if (screenTitle.isNotBlank()) localizedTitle else screenTitle,
             fontFamily = PlusJakartaSans,
             fontWeight = FontWeight.Bold,
             fontSize = 22.sp,
@@ -163,8 +171,10 @@ fun TransactionFormScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             TypeSegmentButton(
-                label = "Pengeluaran",
+                label = s.expense,
                 selected = selectedType == CategoryUtils.TYPE_PENGELUARAN,
+                activeBg = ArtosColors.SoftRed,
+                activeText = ArtosColors.DangerRed,
                 enabled = !isEditMode,
                 onClick = {
                     selectedType = CategoryUtils.TYPE_PENGELUARAN
@@ -175,8 +185,10 @@ fun TransactionFormScreen(
                 modifier = Modifier.weight(1f)
             )
             TypeSegmentButton(
-                label = "Pemasukan",
+                label = s.income,
                 selected = selectedType == CategoryUtils.TYPE_PEMASUKAN,
+                activeBg = ArtosColors.SoftGreen,
+                activeText = ArtosColors.PrimaryGreen,
                 enabled = !isEditMode,
                 onClick = {
                     selectedType = CategoryUtils.TYPE_PEMASUKAN
@@ -196,7 +208,7 @@ fun TransactionFormScreen(
                 .padding(16.dp)
         ) {
             Text(
-                text = "Nominal",
+                text = s.nominalLabel,
                 fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
@@ -234,7 +246,9 @@ fun TransactionFormScreen(
                     focusedBorderColor = ArtosColors.PrimaryGreen,
                     unfocusedBorderColor = ArtosColors.Border,
                     focusedContainerColor = ArtosColors.Background,
-                    unfocusedContainerColor = ArtosColors.Background
+                    unfocusedContainerColor = ArtosColors.Background,
+                    focusedTextColor = ArtosColors.TextPrimary,
+                    unfocusedTextColor = ArtosColors.TextPrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -250,13 +264,22 @@ fun TransactionFormScreen(
                     .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
                     .padding(16.dp)
             ) {
-                Text(
-                    text = "Dompet",
-                    fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    color = ArtosColors.TextMuted
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_vec_wallet),
+                        contentDescription = null,
+                        tint = ArtosColors.PrimaryGreen,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = s.walletLabel,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        color = ArtosColors.TextMuted
+                    )
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(wallets, key = { it.id }) { wallet ->
@@ -298,13 +321,21 @@ fun TransactionFormScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = "Tanggal",
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-                color = ArtosColors.TextMuted
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_calendar_input),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = s.dateLabel,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = ArtosColors.TextMuted
+                )
+            }
             Text(
                 text = DateUtils.formatDisplayDateShortYear(year, month0, day),
                 fontFamily = PlusJakartaSans,
@@ -314,7 +345,7 @@ fun TransactionFormScreen(
             )
         }
 
-        // Category Selector Grid
+        // Colorful Category Selector Grid
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -324,10 +355,10 @@ fun TransactionFormScreen(
                 .padding(16.dp)
         ) {
             Text(
-                text = "Kategori",
+                text = s.categoryLabel,
                 fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
                 color = ArtosColors.TextPrimary
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -349,16 +380,31 @@ fun TransactionFormScreen(
                             true
                         }
                         val isSelected = selectedCategory == tile.name
+                        val tileBg = when {
+                            isSelected -> tile.accentColor.copy(alpha = if (isDark) 0.34f else 0.20f)
+                            isAllowed -> tile.accentColor.copy(alpha = if (isDark) 0.14f else 0.09f)
+                            else -> Color.Transparent
+                        }
+                        val tileBorder = when {
+                            isSelected -> tile.accentColor
+                            isAllowed -> tile.accentColor.copy(alpha = if (isDark) 0.38f else 0.28f)
+                            else -> ArtosColors.Border
+                        }
+                        val labelColor = when {
+                            isSelected -> if (isDark) Color.White else tile.accentColor
+                            else -> ArtosColors.TextPrimary
+                        }
+
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .alpha(if (isAllowed) 1f else 0.4f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) ArtosColors.Background else Color.Transparent)
+                                .alpha(if (isAllowed) 1f else 0.35f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(tileBg)
                                 .border(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) tile.accentColor else ArtosColors.Border,
-                                    shape = RoundedCornerShape(12.dp)
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = tileBorder,
+                                    shape = RoundedCornerShape(14.dp)
                                 )
                                 .clickable(enabled = isAllowed) {
                                     selectedCategory = tile.name
@@ -373,18 +419,31 @@ fun TransactionFormScreen(
                                 .padding(vertical = 10.dp, horizontal = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Image(
-                                painter = painterResource(id = if (isSelected) tile.activeIcon else tile.inactiveIcon),
-                                contentDescription = tile.name,
-                                modifier = Modifier.size(26.dp)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isSelected) tile.accentColor.copy(alpha = 0.25f)
+                                        else Color.White.copy(alpha = if (isDark) 0.10f else 0.75f)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(
+                                        id = if (isAllowed) tile.activeIcon else tile.inactiveIcon
+                                    ),
+                                    contentDescription = tile.name,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(5.dp))
                             Text(
-                                text = tile.name,
+                                text = s.translateCategory(tile.name),
                                 fontFamily = PlusJakartaSans,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                 fontSize = 10.sp,
-                                color = if (isSelected) tile.accentColor else Color(0xFF555C50),
+                                color = labelColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center
@@ -410,32 +469,34 @@ fun TransactionFormScreen(
                 .border(1.dp, ArtosColors.Border, RoundedCornerShape(16.dp))
                 .padding(16.dp)
         ) {
-            Text(
-                text = "Catatan (Opsional)",
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = ArtosColors.TextMuted
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_notes_input),
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = s.optionalNote,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    color = ArtosColors.TextMuted
+                )
+            }
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = noteText,
                 onValueChange = { noteText = it },
-                placeholder = {
-                    Text(
-                        text = "Contoh: Makan siang, Gaji bulanan...",
-                        fontFamily = PlusJakartaSans,
-                        fontSize = 13.sp,
-                        color = ArtosColors.TextMuted
-                    )
-                },
                 maxLines = 3,
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = ArtosColors.PrimaryGreen,
                     unfocusedBorderColor = ArtosColors.Border,
                     focusedContainerColor = ArtosColors.Background,
-                    unfocusedContainerColor = ArtosColors.Background
+                    unfocusedContainerColor = ArtosColors.Background,
+                    focusedTextColor = ArtosColors.TextPrimary,
+                    unfocusedTextColor = ArtosColors.TextPrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -466,7 +527,7 @@ fun TransactionFormScreen(
                         .height(50.dp)
                 ) {
                     Text(
-                        text = "Hapus",
+                        text = s.delete,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -480,7 +541,7 @@ fun TransactionFormScreen(
                         .height(50.dp)
                 ) {
                     Text(
-                        text = "Batal",
+                        text = s.cancel,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         color = ArtosColors.TextPrimary
@@ -505,7 +566,7 @@ fun TransactionFormScreen(
                     .height(50.dp)
             ) {
                 Text(
-                    text = "Simpan",
+                    text = s.save,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -517,10 +578,10 @@ fun TransactionFormScreen(
     if (showDeleteDialog && onDelete != null) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            containerColor = Color.White,
+            containerColor = ArtosColors.CardSurface,
             title = {
                 Text(
-                    text = "Hapus Transaksi?",
+                    text = s.deleteTxConfirmTitle,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     color = ArtosColors.TextPrimary
@@ -528,7 +589,7 @@ fun TransactionFormScreen(
             },
             text = {
                 Text(
-                    text = "Transaksi yang dihapus tidak dapat dikembalikan.",
+                    text = s.deleteTxConfirmMsg,
                     fontFamily = PlusJakartaSans,
                     color = ArtosColors.TextSecondary
                 )
@@ -541,7 +602,7 @@ fun TransactionFormScreen(
                     }
                 ) {
                     Text(
-                        text = "Hapus",
+                        text = s.delete,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         color = ArtosColors.DangerRed
@@ -551,7 +612,7 @@ fun TransactionFormScreen(
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
                     Text(
-                        text = "Batal",
+                        text = s.cancel,
                         fontFamily = PlusJakartaSans,
                         color = ArtosColors.PrimaryGreen
                     )
@@ -565,6 +626,8 @@ fun TransactionFormScreen(
 private fun TypeSegmentButton(
     label: String,
     selected: Boolean,
+    activeBg: Color,
+    activeText: Color,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -573,7 +636,7 @@ private fun TypeSegmentButton(
         modifier = modifier
             .alpha(if (enabled || selected) 1f else 0.5f)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) ArtosColors.SoftGreen else Color.Transparent)
+            .background(if (selected) activeBg else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 11.dp),
         contentAlignment = Alignment.Center
@@ -583,7 +646,7 @@ private fun TypeSegmentButton(
             fontFamily = PlusJakartaSans,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             fontSize = 13.sp,
-            color = if (selected) ArtosColors.PrimaryGreen else ArtosColors.TextPrimary
+            color = if (selected) activeText else ArtosColors.TextPrimary
         )
     }
 }

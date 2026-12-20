@@ -681,6 +681,51 @@ pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nat
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeGetUserProfile(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+) -> jstring {
+    let wrapped = match get_str(&mut env, db_path) {
+        Ok(p) => with_db(&p, |db| db.get_user_profile()),
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeUpdateUserProfile(
+    mut env: JNIEnv,
+    _class: JClass,
+    db_path: JString,
+    full_name: JString,
+    email: JString,
+    phone: JString,
+    occupation: JString,
+    bio: JString,
+    avatar_path: JString,
+) -> jstring {
+    let res = (|| {
+        let p = get_str(&mut env, db_path)?;
+        let fnm = get_str(&mut env, full_name)?;
+        let em = get_str(&mut env, email)?;
+        let ph = get_str(&mut env, phone)?;
+        let oc = get_str(&mut env, occupation)?;
+        let bi = get_str(&mut env, bio)?;
+        let av = get_str(&mut env, avatar_path)?;
+        Ok::<_, String>((p, fnm, em, ph, oc, bi, av))
+    })();
+
+    let wrapped = match res {
+        Ok((p, fnm, em, ph, oc, bi, av)) => {
+            with_db(&p, |db| db.update_user_profile(&fnm, &em, &ph, &oc, &bi, &av))
+        }
+        Err(e) => CoreResult::failure(e),
+    };
+    to_json_jstring(&mut env, wrapped)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_java_kalkulatorkeuangan_core_ArtosCoreBridge_nativeMigrateLegacyUser(
     mut env: JNIEnv,
     _class: JClass,
@@ -1078,5 +1123,32 @@ mod tests {
 
         assert!(db.toggle_recurring_transaction(rec.id, false).unwrap());
         assert!(db.delete_recurring_transaction(rec.id).unwrap());
+    }
+
+    #[test]
+    fn test_user_profile_persistence_and_migration_v8() {
+        let db = ArtosDb::open_in_memory().unwrap();
+        assert_eq!(db.get_db_version().unwrap(), 8);
+
+        db.register_user("rahman", "rahasia123").unwrap();
+        let default_profile = db.get_user_profile().unwrap();
+        assert_eq!(default_profile.username, "rahman");
+        assert_eq!(default_profile.full_name, "rahman");
+        assert!(default_profile.avatar_path.is_empty());
+
+        let updated = db
+            .update_user_profile(
+                "Rahman Hakim",
+                "rahman@artos.id",
+                "08123456789",
+                "Software Engineer",
+                "Menabung demi kebebasan finansial",
+                "/data/user/0/com.java.kalkulatorkeuangan/files/avatar.jpg",
+            )
+            .unwrap();
+        assert_eq!(updated.full_name, "Rahman Hakim");
+        assert_eq!(updated.email, "rahman@artos.id");
+        assert_eq!(updated.occupation, "Software Engineer");
+        assert!(updated.avatar_path.ends_with("avatar.jpg"));
     }
 }

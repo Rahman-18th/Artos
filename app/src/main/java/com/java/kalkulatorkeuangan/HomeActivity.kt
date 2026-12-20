@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.java.kalkulatorkeuangan.core.BudgetRepository
+import com.java.kalkulatorkeuangan.core.ProfileRepository
 import com.java.kalkulatorkeuangan.core.RecurringRepository
 import com.java.kalkulatorkeuangan.core.SavingGoalRepository
 import com.java.kalkulatorkeuangan.core.TransactionRepository
@@ -31,6 +32,7 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var walletRepository: WalletRepository
     private lateinit var savingGoalRepository: SavingGoalRepository
     private lateinit var recurringRepository: RecurringRepository
+    private lateinit var profileRepository: ProfileRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,6 +52,7 @@ class HomeActivity : AppCompatActivity() {
         walletRepository = WalletRepository(this)
         savingGoalRepository = SavingGoalRepository(this)
         recurringRepository = RecurringRepository(this)
+        profileRepository = ProfileRepository(this)
 
         setContent {
             ArtosTheme {
@@ -82,6 +85,9 @@ class HomeActivity : AppCompatActivity() {
                     onOpenRecurring = {
                         startActivity(Intent(applicationContext, RecurringActivity::class.java))
                     },
+                    onOpenSettings = {
+                        startActivity(Intent(applicationContext, SettingsActivity::class.java))
+                    },
                     onAddTransaction = {
                         startActivity(Intent(applicationContext, TambahTransaksiActivity::class.java))
                     },
@@ -108,16 +114,17 @@ class HomeActivity : AppCompatActivity() {
             currentDate.get(Calendar.DAY_OF_MONTH)
         )
 
-        // Auto-generate any due recurring transactions before calculating dashboard
         recurringRepository.processDueRecurring(todayIso)
         budgetRepository.getBudgetSummary(currentMonth, currentYear)
         val summary = transactionRepository.getDashboardSummary(currentMonth, currentYear)
         val wallets = walletRepository.getWalletOverview().wallets
         val goals = savingGoalRepository.getSavingGoals()
         val activeRecurringCount = recurringRepository.getRecurringTransactions().count { it.isActive }
+        val profile = profileRepository.getProfile()
 
         return HomeUiState(
             username = session.username,
+            profile = profile,
             monthYearLabel = DateUtils.formatIndonesianMonthYear(currentDate),
             fullDateLabel = DateUtils.formatFullDate(currentDate),
             summary = summary,

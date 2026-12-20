@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.core.ArtosModels
+import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
@@ -75,6 +76,7 @@ fun RecurringScreen(
     onDelete: (id: Long) -> Unit,
     onProcessDueNow: () -> Unit
 ) {
+    val s = artosStrings
     var showCreateDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -110,7 +112,7 @@ fun RecurringScreen(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "Transaksi Berulang",
+                    text = s.recurringTransactions,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,
@@ -126,7 +128,7 @@ fun RecurringScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = "+ Jadwal",
+                    text = s.addScheduleBtn,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp,
@@ -148,7 +150,7 @@ fun RecurringScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "↻ Proses Jadwal Jatuh Tempo Hari Ini",
+                        text = s.processDueTodayBtn,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
@@ -168,7 +170,7 @@ fun RecurringScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Belum ada transaksi berulang. Tap \"+ Jadwal\" untuk menjadwalkan sewa kos, tagihan internet, atau gaji bulanan otomatis.",
+                            text = s.emptyRecurringHint,
                             fontFamily = PlusJakartaSans,
                             fontSize = 13.sp,
                             lineHeight = 20.sp,
@@ -288,6 +290,7 @@ private fun CreateRecurringDialog(
     onDismiss: () -> Unit,
     onCreate: (type: String, amount: Long, category: String, note: String, walletId: Long, frequency: String, nextDueIso: String) -> Unit
 ) {
+    val s = artosStrings
     val context = LocalContext.current
     val today = remember { Calendar.getInstance() }
     var txType by remember { mutableStateOf(CategoryUtils.TYPE_PENGELUARAN) }
@@ -320,7 +323,7 @@ private fun CreateRecurringDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = ArtosColors.CardSurface,
         title = {
             Text("Jadwal Transaksi Berulang", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
         },
@@ -462,12 +465,12 @@ private fun CreateRecurringDialog(
                     onCreate(txType, amt, category, noteText.trim(), walletId, frequency, dueIso)
                 }
             ) {
-                Text("Simpan", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
+                Text(s.save, fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Batal", fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
+                Text(s.cancel, fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
             }
         }
     )

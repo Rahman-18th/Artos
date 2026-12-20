@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.core.ArtosModels
+import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
@@ -64,6 +65,7 @@ fun SavingGoalScreen(
     onLoadDeposits: (goalId: Long) -> List<ArtosModels.GoalDeposit>,
     onDeleteGoal: (goalId: Long) -> Unit
 ) {
+    val s = artosStrings
     var showCreateDialog by remember { mutableStateOf(false) }
     var depositingGoal by remember { mutableStateOf<ArtosModels.SavingGoal?>(null) }
     var historyGoal by remember { mutableStateOf<ArtosModels.SavingGoal?>(null) }
@@ -106,7 +108,7 @@ fun SavingGoalScreen(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "Target Tabungan",
+                    text = s.savingGoals,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 21.sp,
@@ -122,7 +124,7 @@ fun SavingGoalScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = "+ Target",
+                    text = s.addGoalBtn,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp,
@@ -374,6 +376,7 @@ private fun CreateGoalDialog(
     onDismiss: () -> Unit,
     onCreate: (name: String, targetAmount: Long, targetDate: String) -> Unit
 ) {
+    val s = artosStrings
     val context = LocalContext.current
     var name by remember { mutableStateOf("") }
     var targetText by remember { mutableStateOf("") }
@@ -393,7 +396,7 @@ private fun CreateGoalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = ArtosColors.CardSurface,
         title = {
             Text("Buat Target Tabungan", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
         },
@@ -462,12 +465,12 @@ private fun CreateGoalDialog(
                     onCreate(trimmed, amt, targetDateIso)
                 }
             ) {
-                Text("Simpan", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
+                Text(s.save, fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Batal", fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
+                Text(s.cancel, fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
             }
         }
     )
@@ -479,13 +482,14 @@ private fun DepositGoalDialog(
     onDismiss: () -> Unit,
     onDeposit: (amount: Long, note: String) -> Unit
 ) {
+    val s = artosStrings
     var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = ArtosColors.CardSurface,
         title = {
             Text("Setor ke ${goal.name}", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
         },
@@ -535,12 +539,12 @@ private fun DepositGoalDialog(
                     onDeposit(amt, noteText.trim())
                 }
             ) {
-                Text("Setor", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
+                Text(s.depositBtn, fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Batal", fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
+                Text(s.cancel, fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
             }
         }
     )
@@ -553,11 +557,12 @@ private fun GoalHistoryDialog(
     onDismiss: () -> Unit,
     onDeleteGoal: () -> Unit
 ) {
+    val s = artosStrings
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = ArtosColors.CardSurface,
         title = {
-            Text("Riwayat ${goal.name}", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold)
+            Text("${s.navHistory} ${goal.name}", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.TextPrimary)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -612,7 +617,7 @@ private fun GoalHistoryDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Tutup", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
+                Text(s.close, fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
             }
         }
     )

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -52,6 +53,8 @@ import com.java.kalkulatorkeuangan.Transaction
 import com.java.kalkulatorkeuangan.core.ArtosModels
 import com.java.kalkulatorkeuangan.ui.components.ArtosBottomBar
 import com.java.kalkulatorkeuangan.ui.components.ArtosTab
+import com.java.kalkulatorkeuangan.ui.components.UserAvatar
+import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
@@ -60,6 +63,7 @@ import com.java.kalkulatorkeuangan.utils.CurrencyUtils
 
 data class HomeUiState(
     val username: String,
+    val profile: ArtosModels.UserProfile,
     val monthYearLabel: String,
     val fullDateLabel: String,
     val summary: ArtosModels.DashboardSummary,
@@ -77,9 +81,11 @@ fun HomeScreen(
     onOpenWallets: () -> Unit,
     onOpenGoals: () -> Unit,
     onOpenRecurring: () -> Unit,
+    onOpenSettings: () -> Unit,
     onAddTransaction: () -> Unit,
     onConfirmLogout: () -> Unit
 ) {
+    val s = artosStrings
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -105,7 +111,9 @@ fun HomeScreen(
         ) {
             item {
                 HomeHeader(
-                    username = uiState.username,
+                    profile = uiState.profile,
+                    fallbackUsername = uiState.username,
+                    onOpenSettings = onOpenSettings,
                     onLogoutClick = { showLogoutDialog = true }
                 )
             }
@@ -158,10 +166,10 @@ fun HomeScreen(
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            containerColor = Color.White,
+            containerColor = ArtosColors.CardSurface,
             title = {
                 Text(
-                    text = "Logout",
+                    text = s.logoutTitle,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     color = ArtosColors.TextPrimary
@@ -169,7 +177,7 @@ fun HomeScreen(
             },
             text = {
                 Text(
-                    text = "Apakah Anda yakin ingin logout?",
+                    text = s.logoutConfirmMsg,
                     fontFamily = PlusJakartaSans,
                     color = ArtosColors.TextSecondary
                 )
@@ -182,7 +190,7 @@ fun HomeScreen(
                     }
                 ) {
                     Text(
-                        text = "Logout",
+                        text = s.logoutTitle,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         color = ArtosColors.DangerRed
@@ -192,7 +200,7 @@ fun HomeScreen(
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
                     Text(
-                        text = "Batal",
+                        text = s.cancel,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Medium,
                         color = ArtosColors.PrimaryGreen
@@ -205,39 +213,90 @@ fun HomeScreen(
 
 @Composable
 private fun HomeHeader(
-    username: String,
+    profile: ArtosModels.UserProfile,
+    fallbackUsername: String,
+    onOpenSettings: () -> Unit,
     onLogoutClick: () -> Unit
 ) {
+    val s = artosStrings
+    val displayName = profile.fullName.ifBlank { fallbackUsername.ifBlank { "User" } }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = "👋 Hai, ${username.ifBlank { "User" }}!",
-            fontFamily = PlusJakartaSans,
-            fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
-            color = ArtosColors.TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Box(
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(ArtosColors.CardSurface)
-                .border(1.dp, ArtosColors.Border, CircleShape)
-                .clickable(onClick = onLogoutClick),
-            contentAlignment = Alignment.Center
+                .weight(1f)
+                .clickable(onClick = onOpenSettings)
         ) {
-            Image(
-                painter = painterResource(id = android.R.drawable.ic_lock_power_off),
-                contentDescription = "Logout",
-                modifier = Modifier.size(20.dp)
+            UserAvatar(
+                avatarPath = profile.avatarPath,
+                displayName = displayName,
+                size = 44.dp
             )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = "👋 ${s.hiGreeting}, $displayName!",
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 19.sp,
+                    color = ArtosColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (profile.occupation.isNotBlank()) {
+                    Text(
+                        text = profile.occupation,
+                        fontFamily = PlusJakartaSans,
+                        fontSize = 11.sp,
+                        color = ArtosColors.TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(ArtosColors.CardSurface)
+                    .border(1.dp, ArtosColors.Border, CircleShape)
+                    .clickable(onClick = onOpenSettings),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_vec_settings),
+                    contentDescription = s.settingsTitle,
+                    tint = ArtosColors.PrimaryGreen,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(ArtosColors.CardSurface)
+                    .border(1.dp, ArtosColors.Border, CircleShape)
+                    .clickable(onClick = onLogoutClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_vec_logout),
+                    contentDescription = s.logoutTitle,
+                    tint = ArtosColors.DangerRed,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
         }
     }
 }
@@ -247,31 +306,61 @@ private fun BalanceHeroCard(
     summary: ArtosModels.DashboardSummary,
     monthYearLabel: String
 ) {
+    val s = artosStrings
     val isNegativeMonth = summary.monthlyBalance < 0
-    val cardGradient = Brush.linearGradient(
-        colors = listOf(ArtosColors.PrimaryGreen, ArtosColors.PrimaryGreenDark)
-    )
+    val heroStart = Color(0xFF306D29)
+    val heroEnd = Color(0xFF1F4B1A)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(cardGradient)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(heroStart, heroEnd)))
             .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
-        Text(
-            text = "Total Saldo",
-            fontFamily = PlusJakartaSans,
-            fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
-            color = Color.White.copy(alpha = 0.88f)
-        )
-        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_vec_wallet),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = s.totalBalance,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = Color.White.copy(alpha = 0.92f)
+                )
+            }
+
+            Image(
+                painter = painterResource(id = R.drawable.artos_logo_foreground),
+                contentDescription = "Artos",
+                modifier = Modifier.size(28.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = CurrencyUtils.formatRupiah(summary.totalBalance),
             fontFamily = RobotoNumbers,
             fontWeight = FontWeight.Bold,
-            fontSize = 26.sp,
+            fontSize = 27.sp,
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -279,7 +368,6 @@ private fun BalanceHeroCard(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Monthly Balance Sub-card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -293,12 +381,19 @@ private fun BalanceHeroCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(Color.White.copy(alpha = 0.18f))
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_calendar_input),
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = monthYearLabel,
                         fontFamily = PlusJakartaSans,
@@ -311,15 +406,15 @@ private fun BalanceHeroCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(if (isNegativeMonth) ArtosColors.SoftRed else ArtosColors.SoftGreen)
+                        .background(if (isNegativeMonth) Color(0xFFFFDAD6) else Color(0xFFD8EFD4))
                         .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
                     Text(
-                        text = if (isNegativeMonth) "Negatif" else "Positif",
+                        text = if (isNegativeMonth) s.negative else s.positive,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 10.sp,
-                        color = if (isNegativeMonth) ArtosColors.DangerRed else ArtosColors.PrimaryGreen
+                        color = if (isNegativeMonth) Color(0xFFB3261E) else Color(0xFF306D29)
                     )
                 }
             }
@@ -332,7 +427,7 @@ private fun BalanceHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Saldo Bulan Ini",
+                    text = s.monthlyBalance,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Medium,
                     fontSize = 11.sp,
@@ -350,18 +445,19 @@ private fun BalanceHeroCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Monthly Income & Expense Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             MiniStatCard(
-                label = "Pemasukan",
+                iconRes = R.drawable.ic_income,
+                label = s.income,
                 value = CurrencyUtils.formatRupiah(summary.monthlyIncome),
                 modifier = Modifier.weight(1f)
             )
             MiniStatCard(
-                label = "Pengeluaran",
+                iconRes = R.drawable.ic_expense,
+                label = s.expense,
                 value = CurrencyUtils.formatRupiah(summary.monthlyExpense),
                 modifier = Modifier.weight(1f)
             )
@@ -371,33 +467,51 @@ private fun BalanceHeroCard(
 
 @Composable
 private fun MiniStatCard(
+    iconRes: Int,
     label: String,
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Row(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.12f))
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .background(Color.White.copy(alpha = 0.13f))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = label,
-            fontFamily = PlusJakartaSans,
-            fontWeight = FontWeight.Medium,
-            fontSize = 10.sp,
-            color = Color.White.copy(alpha = 0.82f)
-        )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = value,
-            fontFamily = RobotoNumbers,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White.copy(alpha = 0.90f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = label,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Medium,
+                fontSize = 10.sp,
+                color = Color.White.copy(alpha = 0.85f)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = value,
+                fontFamily = RobotoNumbers,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -406,6 +520,7 @@ private fun BudgetCard(
     summary: ArtosModels.DashboardSummary,
     onClick: () -> Unit
 ) {
+    val s = artosStrings
     val targetFraction = (summary.budgetPercentCapped / 100f).coerceIn(0f, 1f)
     val animatedProgress by animateFloatAsState(
         targetValue = targetFraction,
@@ -428,15 +543,31 @@ private fun BudgetCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ArtosColors.SoftGreen),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_budget_active),
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = s.monthlyBudgetTitle,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = ArtosColors.TextPrimary
+                )
+            }
             Text(
-                text = "Budget",
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = ArtosColors.TextPrimary
-            )
-            Text(
-                text = "${summary.budgetPercentCapped}% terpakai",
+                text = "${summary.budgetPercentCapped}% ${s.usedSuffix}",
                 fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.sp,
@@ -444,7 +575,7 @@ private fun BudgetCard(
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         LinearProgressIndicator(
             progress = { animatedProgress },
@@ -452,7 +583,7 @@ private fun BudgetCard(
                 .fillMaxWidth()
                 .height(10.dp)
                 .clip(RoundedCornerShape(50)),
-            color = if (isOverBudget) Color.Red else ArtosColors.ProgressOrange,
+            color = if (isOverBudget) ArtosColors.DangerRed else ArtosColors.ProgressOrange,
             trackColor = ArtosColors.ProgressTrack,
             strokeCap = StrokeCap.Round
         )
@@ -472,7 +603,7 @@ private fun BudgetCard(
                 color = ArtosColors.DangerRed
             )
             Text(
-                text = "Sisa ${CurrencyUtils.formatRupiah(summary.budgetRemaining)}",
+                text = "${s.remainingPrefix} ${CurrencyUtils.formatRupiah(summary.budgetRemaining)}",
                 fontFamily = RobotoNumbers,
                 fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
@@ -488,6 +619,8 @@ private fun RecentTransactionsCard(
     transactions: List<Transaction>,
     onSeeAllClick: () -> Unit
 ) {
+    val s = artosStrings
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -501,25 +634,43 @@ private fun RecentTransactionsCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Transaksi Terakhir",
-                    fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = ArtosColors.TextPrimary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = fullDateLabel,
-                    fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 10.sp,
-                    color = ArtosColors.TextMuted
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ArtosColors.SoftGreen),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_history_active),
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = s.recentTransactions,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = ArtosColors.TextPrimary
+                    )
+                    Text(
+                        text = fullDateLabel,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 10.sp,
+                        color = ArtosColors.TextMuted
+                    )
+                }
             }
             Text(
-                text = "Lihat Semua",
+                text = s.seeAll,
                 fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
@@ -535,7 +686,7 @@ private fun RecentTransactionsCard(
 
         if (transactions.isEmpty()) {
             Text(
-                text = "Belum ada transaksi. Tekan tombol + untuk mulai mencatat.",
+                text = s.emptyTransactionsHint,
                 fontFamily = PlusJakartaSans,
                 fontSize = 13.sp,
                 color = ArtosColors.TextMuted,
@@ -560,6 +711,8 @@ private fun WalletQuickStrip(
     wallets: List<ArtosModels.Wallet>,
     onManageClick: () -> Unit
 ) {
+    val s = artosStrings
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -573,15 +726,32 @@ private fun WalletQuickStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ArtosColors.SoftGreen),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_vec_wallet),
+                        contentDescription = null,
+                        tint = ArtosColors.PrimaryGreen,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = s.myWallets,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = ArtosColors.TextPrimary
+                )
+            }
             Text(
-                text = "Dompet Saya",
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = ArtosColors.TextPrimary
-            )
-            Text(
-                text = "Kelola →",
+                text = "${s.manage} →",
                 fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
@@ -592,32 +762,55 @@ private fun WalletQuickStrip(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(wallets, key = { it.id }) { wallet ->
-                Column(
+                val wIcon = when (wallet.walletType) {
+                    "Bank" -> R.drawable.ic_vec_bank
+                    "E-Wallet" -> R.drawable.ic_vec_ewallet
+                    else -> R.drawable.ic_vec_wallet
+                }
+                Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(ArtosColors.Background)
                         .border(1.dp, ArtosColors.Border, RoundedCornerShape(12.dp))
                         .clickable(onClick = onManageClick)
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "${wallet.name} · ${wallet.walletType}",
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 11.sp,
-                        color = ArtosColors.TextMuted
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = CurrencyUtils.formatRupiah(wallet.currentBalance),
-                        fontFamily = RobotoNumbers,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = if (wallet.currentBalance < 0) ArtosColors.DangerRed else ArtosColors.TextPrimary
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ArtosColors.SoftGreen),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = wIcon),
+                            contentDescription = wallet.walletType,
+                            tint = ArtosColors.PrimaryGreen,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "${wallet.name} · ${wallet.walletType}",
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp,
+                            color = ArtosColors.TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = CurrencyUtils.formatRupiah(wallet.currentBalance),
+                            fontFamily = RobotoNumbers,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = if (wallet.currentBalance < 0) ArtosColors.DangerRed else ArtosColors.TextPrimary
+                        )
+                    }
                 }
             }
         }
@@ -629,6 +822,7 @@ private fun SavingGoalsQuickCard(
     goals: List<ArtosModels.SavingGoal>,
     onOpenGoals: () -> Unit
 ) {
+    val s = artosStrings
     val totalSaved = goals.sumOf { it.currentAmount }
     val completed = goals.count { it.isCompleted }
 
@@ -643,28 +837,47 @@ private fun SavingGoalsQuickCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Target Tabungan",
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = ArtosColors.TextPrimary
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = if (goals.isEmpty()) {
-                    "Buat target tabungan pertamamu"
-                } else {
-                    "${goals.size} target ($completed tercapai) · ${CurrencyUtils.formatRupiah(totalSaved)}"
-                },
-                fontFamily = PlusJakartaSans,
-                fontSize = 12.sp,
-                color = ArtosColors.TextMuted
-            )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF8A6D00).copy(alpha = if (ArtosColors.IsDark) 0.28f else 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_category_savings_active),
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = s.savingGoals,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = ArtosColors.TextPrimary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (goals.isEmpty()) {
+                        s.createFirstGoalHint
+                    } else {
+                        "${goals.size} ($completed ✓) · ${CurrencyUtils.formatRupiah(totalSaved)}"
+                    },
+                    fontFamily = PlusJakartaSans,
+                    fontSize = 12.sp,
+                    color = ArtosColors.TextMuted
+                )
+            }
         }
         Text(
-            text = "Lihat →",
+            text = "${s.manage} →",
             fontFamily = PlusJakartaSans,
             fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp,
@@ -678,6 +891,9 @@ private fun RecurringQuickCard(
     activeCount: Int,
     onOpenRecurring: () -> Unit
 ) {
+    val s = artosStrings
+    val accentBlue = Color(0xFF0076A8)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -689,28 +905,48 @@ private fun RecurringQuickCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Transaksi Berulang",
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = ArtosColors.TextPrimary
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = if (activeCount == 0) {
-                    "Jadwalkan tagihan atau pemasukan rutin"
-                } else {
-                    "$activeCount jadwal aktif berjalan otomatis"
-                },
-                fontFamily = PlusJakartaSans,
-                fontSize = 12.sp,
-                color = ArtosColors.TextMuted
-            )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accentBlue.copy(alpha = if (ArtosColors.IsDark) 0.28f else 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_vec_recurring),
+                    contentDescription = null,
+                    tint = if (ArtosColors.IsDark) Color(0xFF5CC8FF) else accentBlue,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = s.recurringTransactions,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = ArtosColors.TextPrimary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (activeCount == 0) {
+                        s.recurringIdleHint
+                    } else {
+                        "$activeCount ${s.recurringActiveFmt}"
+                    },
+                    fontFamily = PlusJakartaSans,
+                    fontSize = 12.sp,
+                    color = ArtosColors.TextMuted
+                )
+            }
         }
         Text(
-            text = "Atur →",
+            text = "${s.manage} →",
             fontFamily = PlusJakartaSans,
             fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp,
@@ -721,10 +957,12 @@ private fun RecurringQuickCard(
 
 @Composable
 private fun RecentTransactionRow(tx: Transaction) {
+    val s = artosStrings
     val isIncome = CategoryUtils.TYPE_PEMASUKAN.equals(tx.type, ignoreCase = true)
     val isTransfer = CategoryUtils.TYPE_TRANSFER.equals(tx.type, ignoreCase = true)
-    val title = tx.note.trim().ifEmpty { tx.category.trim().ifEmpty { "Transaksi" } }
-    val subtitle = tx.category.trim().ifEmpty { tx.type.trim().ifEmpty { "Transaksi" } }
+    val translatedCat = s.translateCategory(tx.category.trim().ifEmpty { tx.type.trim() })
+    val title = tx.note.trim().ifEmpty { translatedCat.ifEmpty { "Transaksi" } }
+    val subtitle = translatedCat.ifEmpty { "Transaksi" }
     val iconRes = CategoryUtils.getTransactionIconRes(tx.category, tx.type)
     val amountText = if (isTransfer) {
         "⇄ ${CurrencyUtils.formatRupiah(tx.amount)}"
@@ -732,7 +970,7 @@ private fun RecentTransactionRow(tx: Transaction) {
         CurrencyUtils.formatSignedTransaction(tx.amount, isIncome)
     }
     val amountColor = when {
-        isTransfer -> Color(0xFF0053A4)
+        isTransfer -> if (ArtosColors.IsDark) Color(0xFF6BB5FF) else Color(0xFF0053A4)
         isIncome -> ArtosColors.PrimaryGreen
         else -> ArtosColors.DangerRed
     }

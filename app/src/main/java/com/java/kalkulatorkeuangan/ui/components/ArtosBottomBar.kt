@@ -28,13 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.R
+import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 
@@ -52,6 +52,8 @@ fun ArtosBottomBar(
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = artosStrings
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -63,7 +65,7 @@ fun ArtosBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(68.dp),
-            color = Color.White,
+            color = ArtosColors.CardSurface,
             shadowElevation = 10.dp,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
         ) {
@@ -80,14 +82,14 @@ fun ArtosBottomBar(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 BottomNavItem(
-                    label = "Beranda",
+                    label = s.navHome,
                     iconRes = if (activeTab == ArtosTab.HOME) R.drawable.ic_home_active else R.drawable.ic_home_inactive,
                     active = activeTab == ArtosTab.HOME,
                     onClick = onSelectHome,
                     modifier = Modifier.weight(1f)
                 )
                 BottomNavItem(
-                    label = "Pengeluaran",
+                    label = s.navExpense,
                     iconRes = if (activeTab == ArtosTab.PENGELUARAN) R.drawable.ic_expenditure_active else R.drawable.ic_expenditure_inactive,
                     active = activeTab == ArtosTab.PENGELUARAN,
                     onClick = onSelectPengeluaran,
@@ -95,14 +97,14 @@ fun ArtosBottomBar(
                 )
                 Spacer(modifier = Modifier.width(74.dp))
                 BottomNavItem(
-                    label = "Budget",
+                    label = s.navBudget,
                     iconRes = if (activeTab == ArtosTab.BUDGET) R.drawable.ic_budget_active else R.drawable.ic_budget_inactive,
                     active = activeTab == ArtosTab.BUDGET,
                     onClick = onSelectBudget,
                     modifier = Modifier.weight(1f)
                 )
                 BottomNavItem(
-                    label = "Riwayat",
+                    label = s.navHistory,
                     iconRes = if (activeTab == ArtosTab.RIWAYAT) R.drawable.ic_history_active else R.drawable.ic_history_inactive,
                     active = activeTab == ArtosTab.RIWAYAT,
                     onClick = onSelectRiwayat,
@@ -111,7 +113,6 @@ fun ArtosBottomBar(
             }
         }
 
-        // Floating center '+' button
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -125,7 +126,7 @@ fun ArtosBottomBar(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_input),
-                contentDescription = "Tambah Transaksi",
+                contentDescription = s.addTransactionTitle,
                 modifier = Modifier.size(30.dp)
             )
         }

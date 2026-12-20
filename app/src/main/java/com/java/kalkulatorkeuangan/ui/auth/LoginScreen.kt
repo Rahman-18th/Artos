@@ -1,5 +1,6 @@
 package com.java.kalkulatorkeuangan.ui.auth
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,12 +34,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.java.kalkulatorkeuangan.R
+import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 
@@ -48,6 +52,7 @@ fun LoginScreen(
     errorMessage: String?,
     onSubmit: (username: String, password: String) -> Unit
 ) {
+    val s = artosStrings
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -64,28 +69,26 @@ fun LoginScreen(
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .size(64.dp)
+                .clip(RoundedCornerShape(18.dp))
                 .background(
                     Brush.linearGradient(
-                        listOf(ArtosColors.PrimaryGreen, ArtosColors.PrimaryGreenDark)
+                        listOf(Color(0xFF306D29), Color(0xFF1F4B1A))
                     )
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "A",
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.Bold,
-                fontSize = 28.sp,
-                color = Color.White
+            Image(
+                painter = painterResource(id = R.drawable.artos_logo_foreground),
+                contentDescription = "Artos",
+                modifier = Modifier.size(44.dp)
             )
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = if (isRegistered) "Selamat Datang Kembali" else "Buat Akun Artos",
+            text = if (isRegistered) s.welcomeBack else s.createArtosAccount,
             fontFamily = PlusJakartaSans,
             fontWeight = FontWeight.Bold,
             fontSize = 26.sp,
@@ -95,11 +98,7 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = if (isRegistered) {
-                "Masuk untuk melanjutkan pencatatan keuangan pribadimu."
-            } else {
-                "Atur username dan password lokal untuk melindungi data keuanganmu."
-            },
+            text = if (isRegistered) s.loginSubtitle else s.registerSubtitle,
             fontFamily = PlusJakartaSans,
             fontSize = 13.sp,
             lineHeight = 20.sp,
@@ -127,21 +126,15 @@ fun LoginScreen(
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it },
-                placeholder = {
-                    Text(
-                        text = "Masukkan username",
-                        fontFamily = PlusJakartaSans,
-                        fontSize = 13.sp,
-                        color = ArtosColors.TextMuted
-                    )
-                },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = ArtosColors.PrimaryGreen,
                     unfocusedBorderColor = ArtosColors.Border,
                     focusedContainerColor = ArtosColors.Background,
-                    unfocusedContainerColor = ArtosColors.Background
+                    unfocusedContainerColor = ArtosColors.Background,
+                    focusedTextColor = ArtosColors.TextPrimary,
+                    unfocusedTextColor = ArtosColors.TextPrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -159,20 +152,12 @@ fun LoginScreen(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                placeholder = {
-                    Text(
-                        text = "Masukkan password",
-                        fontFamily = PlusJakartaSans,
-                        fontSize = 13.sp,
-                        color = ArtosColors.TextMuted
-                    )
-                },
                 singleLine = true,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = {
                     Text(
-                        text = if (showPassword) "Tutup" else "Lihat",
+                        text = if (showPassword) s.hidePass else s.showPass,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.sp,
@@ -187,7 +172,9 @@ fun LoginScreen(
                     focusedBorderColor = ArtosColors.PrimaryGreen,
                     unfocusedBorderColor = ArtosColors.Border,
                     focusedContainerColor = ArtosColors.Background,
-                    unfocusedContainerColor = ArtosColors.Background
+                    unfocusedContainerColor = ArtosColors.Background,
+                    focusedTextColor = ArtosColors.TextPrimary,
+                    unfocusedTextColor = ArtosColors.TextPrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -214,7 +201,7 @@ fun LoginScreen(
                     .height(50.dp)
             ) {
                 Text(
-                    text = if (isRegistered) "Masuk" else "Buat Akun & Masuk",
+                    text = if (isRegistered) s.loginBtn else s.registerBtn,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,

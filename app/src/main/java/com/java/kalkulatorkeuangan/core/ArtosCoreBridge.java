@@ -170,6 +170,18 @@ public final class ArtosCoreBridge {
 
     public static native String nativeLogoutSession(String dbPath);
 
+    public static native String nativeGetUserProfile(String dbPath);
+
+    public static native String nativeUpdateUserProfile(
+            String dbPath,
+            String fullName,
+            String email,
+            String phone,
+            String occupation,
+            String bio,
+            String avatarPath
+    );
+
     public static native String nativeMigrateLegacyUser(
             String dbPath,
             String username,

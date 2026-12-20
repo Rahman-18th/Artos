@@ -56,6 +56,7 @@ import com.java.kalkulatorkeuangan.R
 import com.java.kalkulatorkeuangan.core.ArtosModels
 import com.java.kalkulatorkeuangan.ui.components.ArtosBottomBar
 import com.java.kalkulatorkeuangan.ui.components.ArtosTab
+import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
@@ -91,6 +92,7 @@ fun BudgetScreen(
     onNavigateRiwayat: () -> Unit,
     onAddTransaction: () -> Unit
 ) {
+    val s = artosStrings
     var showEditCard by remember { mutableStateOf(false) }
     var budgetInput by remember(summary.targetBudget, showEditCard) {
         mutableStateOf(CurrencyUtils.formatPlainNumber(summary.targetBudget))
@@ -134,14 +136,14 @@ fun BudgetScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Budget Bulanan",
+                        text = s.monthlyBudgetTitle,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,
                         fontSize = 24.sp,
                         color = ArtosColors.TextPrimary
                     )
                     Text(
-                        text = "Ubah Budget",
+                        text = s.changeBudget,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
@@ -166,7 +168,7 @@ fun BudgetScreen(
                             .padding(16.dp)
                     ) {
                         Text(
-                            text = "Atur Target Budget Bulan Ini",
+                            text = s.setMonthlyBudgetTitle,
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
@@ -194,7 +196,9 @@ fun BudgetScreen(
                                 focusedBorderColor = ArtosColors.PrimaryGreen,
                                 unfocusedBorderColor = ArtosColors.Border,
                                 focusedContainerColor = ArtosColors.Background,
-                                unfocusedContainerColor = ArtosColors.Background
+                                unfocusedContainerColor = ArtosColors.Background,
+                                focusedTextColor = ArtosColors.TextPrimary,
+                                unfocusedTextColor = ArtosColors.TextPrimary
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -209,7 +213,7 @@ fun BudgetScreen(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    text = "Batal",
+                                    text = s.cancel,
                                     fontFamily = PlusJakartaSans,
                                     color = ArtosColors.TextPrimary
                                 )
@@ -227,7 +231,7 @@ fun BudgetScreen(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    text = "Simpan",
+                                    text = s.save,
                                     fontFamily = PlusJakartaSans,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White
@@ -253,7 +257,7 @@ fun BudgetScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Sisa Budget",
+                            text = s.remainingBudget,
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Medium,
                             fontSize = 12.sp,
@@ -269,7 +273,7 @@ fun BudgetScreen(
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = "$percentText terpakai",
+                                text = "$percentText ${s.usedSuffix}",
                                 fontFamily = PlusJakartaSans,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.sp,
@@ -313,29 +317,20 @@ fun BudgetScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Terpakai ${CurrencyUtils.formatRupiah(summary.usedAmount)}",
+                            text = "${s.usedPrefix} ${CurrencyUtils.formatRupiah(summary.usedAmount)}",
                             fontFamily = RobotoNumbers,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
                             color = ArtosColors.DangerRed
                         )
                         Text(
-                            text = "dari ${CurrencyUtils.formatRupiah(summary.targetBudget)}",
+                            text = "${s.fromPrefix} ${CurrencyUtils.formatRupiah(summary.targetBudget)}",
                             fontFamily = RobotoNumbers,
                             fontWeight = FontWeight.Medium,
                             fontSize = 12.sp,
                             color = ArtosColors.TextSecondary
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "$percentText dari total ${CurrencyUtils.formatRupiah(summary.targetBudget)} sudah terpakai",
-                        fontFamily = PlusJakartaSans,
-                        fontSize = 12.sp,
-                        color = ArtosColors.TextMuted
-                    )
                 }
             }
 
@@ -343,7 +338,6 @@ fun BudgetScreen(
                 BudgetStatusCard(status = summary.status)
             }
 
-            // Category-Based Budget Section (Milestone 2.2)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -351,7 +345,7 @@ fun BudgetScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Budget per Kategori",
+                        text = s.categoryBudgetsTitle,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
@@ -365,7 +359,7 @@ fun BudgetScreen(
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = "+ Atur Kategori",
+                            text = s.setCategoryBtn,
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.sp,
@@ -386,7 +380,7 @@ fun BudgetScreen(
                             .padding(16.dp)
                     ) {
                         Text(
-                            text = "Belum ada batas budget per kategori. Tap \"+ Atur Kategori\" untuk membatasi pengeluaran Makanan, Belanja, Tagihan, dll.",
+                            text = s.emptyCategoryBudgetHint,
                             fontFamily = PlusJakartaSans,
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
@@ -413,7 +407,7 @@ fun BudgetScreen(
                         .height(50.dp)
                 ) {
                     Text(
-                        text = "Reset Semua Transaksi",
+                        text = s.resetAllTransactions,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
@@ -425,7 +419,7 @@ fun BudgetScreen(
 
     if (showAddCategoryDialog) {
         CategoryBudgetEditorDialog(
-            title = "Atur Budget Kategori",
+            title = s.categoryBudgetsTitle,
             initialCategory = EXPENSE_BUDGET_CATEGORIES.first(),
             initialAmount = 0L,
             lockCategory = false,
@@ -439,7 +433,7 @@ fun BudgetScreen(
 
     editingCategoryItem?.let { item ->
         CategoryBudgetEditorDialog(
-            title = "Edit Budget ${item.category}",
+            title = "${s.edit} ${s.translateCategory(item.category)}",
             initialCategory = item.category,
             initialAmount = item.targetBudget,
             lockCategory = true,
@@ -458,10 +452,10 @@ fun BudgetScreen(
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
-            containerColor = Color.White,
+            containerColor = ArtosColors.CardSurface,
             title = {
                 Text(
-                    text = "Reset Saldo",
+                    text = s.resetConfirmTitle,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     color = ArtosColors.TextPrimary
@@ -469,7 +463,7 @@ fun BudgetScreen(
             },
             text = {
                 Text(
-                    text = "Semua transaksi akan dihapus. Yakin ingin melanjutkan?",
+                    text = s.resetConfirmMsg,
                     fontFamily = PlusJakartaSans,
                     color = ArtosColors.TextSecondary
                 )
@@ -482,7 +476,7 @@ fun BudgetScreen(
                     }
                 ) {
                     Text(
-                        text = "Reset",
+                        text = s.delete,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         color = ArtosColors.DangerRed
@@ -492,7 +486,7 @@ fun BudgetScreen(
             dismissButton = {
                 TextButton(onClick = { showResetDialog = false }) {
                     Text(
-                        text = "Batal",
+                        text = s.cancel,
                         fontFamily = PlusJakartaSans,
                         color = ArtosColors.PrimaryGreen
                     )
@@ -507,11 +501,16 @@ private fun CategoryBudgetCard(
     item: ArtosModels.CategoryBudgetItem,
     onClick: () -> Unit
 ) {
+    val s = artosStrings
+    val isDark = ArtosColors.IsDark
     val iconRes = CategoryUtils.getTransactionIconRes(item.category, CategoryUtils.TYPE_PENGELUARAN)
+    val warnBg = if (isDark) Color(0xFF473712) else Color(0xFFFFF0B8)
+    val warnFg = if (isDark) Color(0xFFFFCC66) else Color(0xFF8A4600)
+
     val (badgeBg, badgeColor, badgeLabel, barColor) = when (item.status) {
-        "exceeded" -> Quad(ArtosColors.SoftRed, ArtosColors.DangerRed, "Over Budget", ArtosColors.DangerRed)
-        "warning" -> Quad(Color(0xFFFFF0B8), Color(0xFF8A4600), "Hampir Habis", ArtosColors.ProgressOrange)
-        else -> Quad(ArtosColors.SoftGreen, ArtosColors.PrimaryGreen, "Aman", ArtosColors.PrimaryGreen)
+        "exceeded" -> Quad(ArtosColors.SoftRed, ArtosColors.DangerRed, s.statusOverBadge, ArtosColors.DangerRed)
+        "warning" -> Quad(warnBg, warnFg, s.statusWarningBadge, ArtosColors.ProgressOrange)
+        else -> Quad(ArtosColors.SoftGreen, ArtosColors.PrimaryGreen, s.statusSafeBadge, ArtosColors.PrimaryGreen)
     }
 
     Column(
@@ -547,14 +546,14 @@ private fun CategoryBudgetCard(
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.category,
+                    text = s.translateCategory(item.category),
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     color = ArtosColors.TextPrimary
                 )
                 Text(
-                    text = "Sisa ${CurrencyUtils.formatBudgetSignedRupiah(item.remainingBudget)}",
+                    text = "${s.remainingPrefix} ${CurrencyUtils.formatBudgetSignedRupiah(item.remainingBudget)}",
                     fontFamily = RobotoNumbers,
                     fontSize = 11.sp,
                     color = if (item.remainingBudget < 0) ArtosColors.DangerRed else ArtosColors.TextMuted
@@ -622,6 +621,7 @@ private fun CategoryBudgetEditorDialog(
     onSave: (category: String, amount: Long) -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
+    val s = artosStrings
     var selectedCategory by remember { mutableStateOf(initialCategory) }
     var amountText by remember {
         mutableStateOf(if (initialAmount > 0) CurrencyUtils.formatPlainNumber(initialAmount) else "")
@@ -630,7 +630,7 @@ private fun CategoryBudgetEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = ArtosColors.CardSurface,
         title = {
             Text(
                 text = title,
@@ -643,7 +643,7 @@ private fun CategoryBudgetEditorDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!lockCategory) {
                     Text(
-                        text = "Pilih Kategori",
+                        text = s.categoryLabel,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
@@ -661,7 +661,7 @@ private fun CategoryBudgetEditorDialog(
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
-                                    text = cat,
+                                    text = s.translateCategory(cat),
                                     fontFamily = PlusJakartaSans,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.sp,
@@ -679,7 +679,7 @@ private fun CategoryBudgetEditorDialog(
                         amountText = if (digits.isEmpty()) "" else CurrencyUtils.formatNominalInput(digits)
                         errorMsg = null
                     },
-                    label = { Text("Batas Budget Bulanan", fontFamily = PlusJakartaSans) },
+                    label = { Text(s.nominalLabel, fontFamily = PlusJakartaSans) },
                     prefix = { Text("Rp ", fontFamily = RobotoNumbers) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -698,7 +698,7 @@ private fun CategoryBudgetEditorDialog(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Hapus Budget Kategori", fontFamily = PlusJakartaSans, fontWeight = FontWeight.SemiBold)
+                        Text(s.delete, fontFamily = PlusJakartaSans, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -714,12 +714,12 @@ private fun CategoryBudgetEditorDialog(
                     onSave(selectedCategory, amt)
                 }
             ) {
-                Text("Simpan", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
+                Text(s.save, fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Batal", fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
+                Text(s.cancel, fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
             }
         }
     )
@@ -727,24 +727,26 @@ private fun CategoryBudgetEditorDialog(
 
 @Composable
 private fun BudgetStatusCard(status: String) {
+    val s = artosStrings
+    val warnBg = if (ArtosColors.IsDark) Color(0xFF473712) else Color(0xFFFFF0B8)
     val (iconRes, iconBg, title, desc) = when (status) {
         "safe" -> Quad(
             R.drawable.ic_check_budget,
             ArtosColors.SoftGreen,
-            "Pengeluaran masih terkendali",
-            "Kamu masih dalam batas budget bulan ini. Terus pertahankan pola baik ini sampai akhir bulan nanti."
+            s.budgetSafeTitle,
+            s.budgetSafeDesc
         )
         "warning" -> Quad(
             R.drawable.ic_warning_budget,
-            Color(0xFFFFF0B8),
-            "Budget hampir mencapai batas",
-            "Sisa budget kamu tinggal sedikit. Pertimbangkan untuk mengurangi pengeluaran tidak mendesak."
+            warnBg,
+            s.budgetWarnTitle,
+            s.budgetWarnDesc
         )
         else -> Quad(
             R.drawable.ic_cancel_budget,
             ArtosColors.SoftRed,
-            "Pengeluaran melebihi budget",
-            "Kamu sudah melewati batas budget bulan ini. Tinjau pengeluaranmu."
+            s.budgetOverTitle,
+            s.budgetOverDesc
         )
     }
 

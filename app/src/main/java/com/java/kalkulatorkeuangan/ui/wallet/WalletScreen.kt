@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.core.ArtosModels
+import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
@@ -64,6 +65,7 @@ fun WalletScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var editingWallet by remember { mutableStateOf<ArtosModels.Wallet?>(null) }
     var showTransferDialog by remember { mutableStateOf(false) }
+    val s = artosStrings
 
     Column(
         modifier = Modifier
@@ -99,7 +101,7 @@ fun WalletScreen(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "Dompet Saya",
+                    text = s.myWallets,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 22.sp,
@@ -115,7 +117,7 @@ fun WalletScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = "+ Dompet",
+                    text = s.addWalletBtn,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp,
@@ -143,7 +145,7 @@ fun WalletScreen(
                         .padding(20.dp)
                 ) {
                     Text(
-                        text = "Total Aset (${overview.wallets.size} Dompet)",
+                        text = "${s.totalAssetsPrefix} (${overview.wallets.size})",
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
@@ -163,16 +165,16 @@ fun WalletScreen(
                         enabled = overview.wallets.size >= 2,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.White,
-                            contentColor = ArtosColors.PrimaryGreen
+                            contentColor = Color(0xFF306D29)
                         ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = if (overview.wallets.size >= 2) {
-                                "⇄ Transfer Antar Dompet"
+                                s.transferBetweenWalletsBtn
                             } else {
-                                "Tambah 1 dompet lagi untuk Transfer"
+                                s.needTwoWalletsHint
                             },
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
@@ -184,7 +186,7 @@ fun WalletScreen(
 
             item {
                 Text(
-                    text = "Daftar Dompet",
+                    text = s.walletListTitle,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
@@ -318,6 +320,7 @@ private fun WalletEditorDialog(
     onSave: (name: String, type: String, initialBalance: Long) -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
+    val s = artosStrings
     var name by remember { mutableStateOf(initialName) }
     var selectedType by remember { mutableStateOf(if (initialType in WALLET_TYPES) initialType else "Cash") }
     var balanceText by remember {
@@ -326,7 +329,7 @@ private fun WalletEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = ArtosColors.CardSurface,
         title = {
             Text(
                 text = title,
@@ -412,12 +415,12 @@ private fun WalletEditorDialog(
                     }
                 }
             ) {
-                Text("Simpan", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
+                Text(s.save, fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Batal", fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
+                Text(s.cancel, fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
             }
         }
     )
@@ -429,6 +432,7 @@ private fun TransferWalletDialog(
     onDismiss: () -> Unit,
     onConfirmTransfer: (sourceId: Long, destId: Long, amount: Long, note: String) -> Unit
 ) {
+    val s = artosStrings
     var sourceId by remember { mutableLongStateOf(wallets[0].id) }
     var destId by remember { mutableLongStateOf(wallets[1].id) }
     var amountText by remember { mutableStateOf("") }
@@ -437,7 +441,7 @@ private fun TransferWalletDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = ArtosColors.CardSurface,
         title = {
             Text(
                 text = "Transfer Antar Dompet",
@@ -526,12 +530,12 @@ private fun TransferWalletDialog(
                     onConfirmTransfer(sourceId, destId, amount, noteText.trim())
                 }
             ) {
-                Text("Transfer", fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
+                Text(s.transfer, fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = ArtosColors.PrimaryGreen)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Batal", fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
+                Text(s.cancel, fontFamily = PlusJakartaSans, color = ArtosColors.TextMuted)
             }
         }
     )

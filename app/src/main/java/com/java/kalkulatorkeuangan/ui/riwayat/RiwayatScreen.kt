@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.java.kalkulatorkeuangan.Transaction
 import com.java.kalkulatorkeuangan.ui.components.ArtosBottomBar
 import com.java.kalkulatorkeuangan.ui.components.ArtosTab
+import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
@@ -80,6 +81,7 @@ fun RiwayatScreen(
     onNavigateBudget: () -> Unit,
     onAddTransaction: () -> Unit
 ) {
+    val s = artosStrings
     val groupedRows = remember(transactions) {
         val list = mutableListOf<RiwayatRow>()
         var currentKey = ""
@@ -120,7 +122,7 @@ fun RiwayatScreen(
                     .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp)
             ) {
                 Text(
-                    text = "Riwayat Transaksi",
+                    text = s.historyTitle,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 24.sp,
@@ -132,7 +134,7 @@ fun RiwayatScreen(
                     onValueChange = onSearchQueryChange,
                     placeholder = {
                         Text(
-                            text = "Cari catatan atau kategori...",
+                            text = s.searchPlaceholder,
                             fontFamily = PlusJakartaSans,
                             fontSize = 13.sp,
                             color = ArtosColors.TextMuted
@@ -144,7 +146,9 @@ fun RiwayatScreen(
                         focusedBorderColor = ArtosColors.PrimaryGreen,
                         unfocusedBorderColor = ArtosColors.Border,
                         focusedContainerColor = ArtosColors.CardSurface,
-                        unfocusedContainerColor = ArtosColors.CardSurface
+                        unfocusedContainerColor = ArtosColors.CardSurface,
+                        focusedTextColor = ArtosColors.TextPrimary,
+                        unfocusedTextColor = ArtosColors.TextPrimary
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -170,7 +174,7 @@ fun RiwayatScreen(
                             .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
                         Text(
-                            text = chip,
+                            text = s.translateCategory(chip),
                             fontFamily = PlusJakartaSans,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             fontSize = 12.sp,
@@ -188,7 +192,7 @@ fun RiwayatScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Belum ada transaksi yang sesuai filter.",
+                        text = s.emptyFilteredHistory,
                         fontFamily = PlusJakartaSans,
                         fontSize = 14.sp,
                         color = ArtosColors.TextMuted
@@ -231,18 +235,20 @@ private fun RiwayatTransactionCard(
     transaction: Transaction,
     onClick: () -> Unit
 ) {
+    val s = artosStrings
     val isIncome = CategoryUtils.TYPE_PEMASUKAN.equals(transaction.type, ignoreCase = true)
     val isTransfer = CategoryUtils.TYPE_TRANSFER.equals(transaction.type, ignoreCase = true)
-    val category = transaction.category.trim().ifEmpty { CategoryUtils.CATEGORY_LAINNYA }
-    val note = transaction.note.trim().ifEmpty { category }
-    val iconRes = CategoryUtils.getTransactionIconRes(category, transaction.type)
+    val rawCat = transaction.category.trim().ifEmpty { CategoryUtils.CATEGORY_LAINNYA }
+    val displayCategory = s.translateCategory(rawCat)
+    val note = transaction.note.trim().ifEmpty { displayCategory }
+    val iconRes = CategoryUtils.getTransactionIconRes(rawCat, transaction.type)
     val amountText = if (isTransfer) {
         "⇄ ${CurrencyUtils.formatRupiah(transaction.amount)}"
     } else {
         CurrencyUtils.formatSignedTransaction(transaction.amount, isIncome)
     }
     val amountColor = when {
-        isTransfer -> Color(0xFF0053A4)
+        isTransfer -> if (ArtosColors.IsDark) Color(0xFF6BB5FF) else Color(0xFF0053A4)
         isIncome -> ArtosColors.PrimaryGreen
         else -> ArtosColors.DangerRed
     }
@@ -266,7 +272,7 @@ private fun RiwayatTransactionCard(
         ) {
             Image(
                 painter = painterResource(id = iconRes),
-                contentDescription = category,
+                contentDescription = displayCategory,
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -283,7 +289,7 @@ private fun RiwayatTransactionCard(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = category,
+                text = displayCategory,
                 fontFamily = PlusJakartaSans,
                 fontSize = 11.sp,
                 color = ArtosColors.TextMuted,

@@ -181,6 +181,18 @@ pub struct AuthSession {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct UserProfile {
+    pub username: String,
+    pub full_name: String,
+    pub email: String,
+    pub phone: String,
+    pub occupation: String,
+    pub bio: String,
+    pub avatar_path: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CoreResult<T> {
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]

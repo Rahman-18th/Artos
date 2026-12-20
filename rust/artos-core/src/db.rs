@@ -3,8 +3,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::auth::{hash_password, verify_password};
 use crate::models::{
-    AuthSession, Budget, GoalDeposit, RecurringTransaction, SavingGoal, Transaction, Wallet,
-    WalletOverview,
+    AuthSession, Budget, GoalDeposit, RecurringTransaction, SavingGoal, Transaction, UserProfile,
+    Wallet, WalletOverview,
 };
 use crate::utils::{
     normalize_category, normalize_date, normalize_wallet_type, now_iso_utc, parse_date,
@@ -12,7 +12,7 @@ use crate::utils::{
     TYPE_PEMASUKAN, TYPE_PENGELUARAN, TYPE_TRANSFER,
 };
 
-pub const CURRENT_DB_VERSION: i32 = 7;
+pub const CURRENT_DB_VERSION: i32 = 8;
 
 pub struct ArtosDb {
     conn: Connection,
@@ -64,6 +64,10 @@ impl ArtosDb {
 
         if version < 7 {
             self.migrate_to_v7()?;
+        }
+
+        if version < 8 {
+            self.migrate_to_v8()?;
         }
 
         Ok(())
@@ -382,11 +386,41 @@ impl ArtosDb {
         )
         .map_err(|e| format!("Gagal membuat tabel recurring_transactions: {}", e))?;
 
-        tx.pragma_update(None, "user_version", CURRENT_DB_VERSION)
+        tx.pragma_update(None, "user_version", 7)
             .map_err(|e| format!("Gagal memperbarui user_version ke 7: {}", e))?;
 
         tx.commit()
             .map_err(|e| format!("Gagal commit migrasi v7: {}", e))?;
+
+        Ok(())
+    }
+
+    fn migrate_to_v8(&mut self) -> Result<(), String> {
+        let tx = self
+            .conn
+            .transaction()
+            .map_err(|e| format!("Gagal memulai transaksi migrasi v8: {}", e))?;
+
+        tx.execute(
+            "CREATE TABLE IF NOT EXISTS user_profiles (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                full_name TEXT NOT NULL DEFAULT '',
+                email TEXT NOT NULL DEFAULT '',
+                phone TEXT NOT NULL DEFAULT '',
+                occupation TEXT NOT NULL DEFAULT '',
+                bio TEXT NOT NULL DEFAULT '',
+                avatar_path TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL
+            )",
+            [],
+        )
+        .map_err(|e| format!("Gagal membuat tabel user_profiles: {}", e))?;
+
+        tx.pragma_update(None, "user_version", CURRENT_DB_VERSION)
+            .map_err(|e| format!("Gagal memperbarui user_version ke 8: {}", e))?;
+
+        tx.commit()
+            .map_err(|e| format!("Gagal commit migrasi v8: {}", e))?;
 
         Ok(())
     }
@@ -1491,6 +1525,107 @@ impl ArtosDb {
     pub fn logout_session(&self) -> Result<AuthSession, String> {
         self.set_session_state(None, false)?;
         self.get_auth_session()
+    }
+
+    // ==================== USER PROFILE ====================
+
+    pub fn get_user_profile(&self) -> Result<UserProfile, String> {
+        let account_username: String = self
+            .conn
+            .query_row("SELECT username FROM users ORDER BY id ASC LIMIT 1", [], |r| {
+                r.get(0)
+            })
+            .optional()
+            .map_err(|e| format!("Gagal membaca username akun: {}", e))?
+            .unwrap_or_default();
+
+        let profile_row: Option<(String, String, String, String, String, String, String)> = self
+            .conn
+            .query_row(
+                "SELECT full_name, email, phone, occupation, bio, avatar_path, updated_at
+                 FROM user_profiles WHERE id = 1",
+                [],
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                        r.get(6)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|e| format!("Gagal membaca user_profiles: {}", e))?;
+
+        match profile_row {
+            Some((full_name, email, phone, occupation, bio, avatar_path, updated_at)) => {
+                let effective_name = if full_name.trim().is_empty() {
+                    account_username.clone()
+                } else {
+                    full_name
+                };
+                Ok(UserProfile {
+                    username: account_username,
+                    full_name: effective_name,
+                    email,
+                    phone,
+                    occupation,
+                    bio,
+                    avatar_path,
+                    updated_at,
+                })
+            }
+            None => Ok(UserProfile {
+                full_name: account_username.clone(),
+                username: account_username,
+                email: String::new(),
+                phone: String::new(),
+                occupation: String::new(),
+                bio: String::new(),
+                avatar_path: String::new(),
+                updated_at: String::new(),
+            }),
+        }
+    }
+
+    pub fn update_user_profile(
+        &self,
+        full_name: &str,
+        email: &str,
+        phone: &str,
+        occupation: &str,
+        bio: &str,
+        avatar_path: &str,
+    ) -> Result<UserProfile, String> {
+        let now = now_iso_utc();
+        self.conn
+            .execute(
+                "INSERT INTO user_profiles (id, full_name, email, phone, occupation, bio, avatar_path, updated_at)
+                 VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                 ON CONFLICT(id) DO UPDATE SET
+                   full_name = excluded.full_name,
+                   email = excluded.email,
+                   phone = excluded.phone,
+                   occupation = excluded.occupation,
+                   bio = excluded.bio,
+                   avatar_path = excluded.avatar_path,
+                   updated_at = excluded.updated_at",
+                params![
+                    full_name.trim(),
+                    email.trim(),
+                    phone.trim(),
+                    occupation.trim(),
+                    bio.trim(),
+                    avatar_path.trim(),
+                    now
+                ],
+            )
+            .map_err(|e| format!("Gagal menyimpan profil pengguna: {}", e))?;
+
+        self.get_user_profile()
     }
 
     pub fn migrate_legacy_user(

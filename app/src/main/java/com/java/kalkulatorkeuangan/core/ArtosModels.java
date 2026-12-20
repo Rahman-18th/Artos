@@ -341,6 +341,34 @@ public final class ArtosModels {
         }
     }
 
+    public static final class UserProfile {
+        public final String username;
+        public final String fullName;
+        public final String email;
+        public final String phone;
+        public final String occupation;
+        public final String bio;
+        public final String avatarPath;
+
+        public UserProfile(
+                String username,
+                String fullName,
+                String email,
+                String phone,
+                String occupation,
+                String bio,
+                String avatarPath
+        ) {
+            this.username = username == null ? "" : username;
+            this.fullName = fullName == null ? "" : fullName;
+            this.email = email == null ? "" : email;
+            this.phone = phone == null ? "" : phone;
+            this.occupation = occupation == null ? "" : occupation;
+            this.bio = bio == null ? "" : bio;
+            this.avatarPath = avatarPath == null ? "" : avatarPath;
+        }
+    }
+
     public static final class AuthActionResult {
         public final boolean success;
         public final AuthSession session;

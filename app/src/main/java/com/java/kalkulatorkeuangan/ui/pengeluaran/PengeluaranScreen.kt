@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
@@ -34,21 +35,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.java.kalkulatorkeuangan.R
 import com.java.kalkulatorkeuangan.core.ArtosModels
 import com.java.kalkulatorkeuangan.ui.components.ArtosBottomBar
 import com.java.kalkulatorkeuangan.ui.components.ArtosTab
+import com.java.kalkulatorkeuangan.ui.i18n.artosStrings
 import com.java.kalkulatorkeuangan.ui.theme.ArtosColors
 import com.java.kalkulatorkeuangan.ui.theme.PlusJakartaSans
 import com.java.kalkulatorkeuangan.ui.theme.RobotoNumbers
@@ -73,6 +79,7 @@ fun PengeluaranScreen(
     onNavigateRiwayat: () -> Unit,
     onAddTransaction: () -> Unit
 ) {
+    val s = artosStrings
     var showMonthPicker by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -103,20 +110,27 @@ fun PengeluaranScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Pengeluaran",
+                        text = s.expenseTitle,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,
                         fontSize = 24.sp,
                         color = ArtosColors.TextPrimary
                     )
-                    Box(
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(ArtosColors.CardSurface)
                             .border(1.dp, ArtosColors.Border, RoundedCornerShape(50))
                             .clickable { showMonthPicker = true }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_calendar_input),
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "$monthLabel ▾",
                             fontFamily = PlusJakartaSans,
@@ -138,7 +152,7 @@ fun PengeluaranScreen(
                         .padding(20.dp)
                 ) {
                     Text(
-                        text = "Total Pengeluaran $monthLabel",
+                        text = "${s.totalExpensePrefix} $monthLabel",
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
@@ -152,8 +166,8 @@ fun PengeluaranScreen(
                         fontSize = 26.sp,
                         color = ArtosColors.DangerRed
                     )
-                    Spacer(modifier = Modifier.height(18.dp))
-                    SixMonthExpenseBarChart(chart = analysis.chart)
+                    Spacer(modifier = Modifier.height(14.dp))
+                    SixMonthExpenseLineChart(chart = analysis.chart)
                 }
             }
 
@@ -163,7 +177,7 @@ fun PengeluaranScreen(
 
             item {
                 Text(
-                    text = "Rincian per Kategori",
+                    text = s.categoryBreakdownTitle,
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -183,7 +197,7 @@ fun PengeluaranScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Belum ada pengeluaran bulan ini",
+                            text = s.noExpenseThisMonth,
                             fontFamily = PlusJakartaSans,
                             fontSize = 13.sp,
                             color = ArtosColors.TextMuted
@@ -215,11 +229,223 @@ fun PengeluaranScreen(
 }
 
 @Composable
+private fun SixMonthExpenseLineChart(chart: ArtosModels.SixMonthChart) {
+    val s = artosStrings
+    val totals = chart.monthlyTotals
+    val labels = chart.monthLabels
+    if (totals.isEmpty()) return
+
+    // Hoist Composable theme colors BEFORE entering non-composable Canvas DrawScope
+    val lineColor = ArtosColors.PrimaryGreen
+    val avgColor = ArtosColors.ProgressOrange
+    val gridColor = ArtosColors.Border
+    val dotCenterColor = ArtosColors.CardSurface
+
+    val maxVal = max(totals.maxOrNull() ?: 0.0, chart.averageValue).coerceAtLeast(1.0)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Legend row so the chart is crystal-clear
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(lineColor)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = s.expense,
+                    fontFamily = PlusJakartaSans,
+                    fontSize = 11.sp,
+                    color = ArtosColors.TextMuted
+                )
+            }
+            if (chart.averageValue > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .width(12.dp)
+                            .height(2.dp)
+                            .background(avgColor)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${s.avgLineLabel}: ${CurrencyUtils.formatRupiah(chart.averageValue.toLong())}",
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp,
+                        color = avgColor
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+        ) {
+            val count = totals.size
+            val slotWidth = size.width / count
+            val topPad = 14.dp.toPx()
+            val bottomPad = 10.dp.toPx()
+            val usableHeight = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+
+            // 3 subtle horizontal grid lines
+            for (step in 0..2) {
+                val gy = topPad + (usableHeight * step / 2f)
+                drawLine(
+                    color = gridColor,
+                    start = Offset(0f, gy),
+                    end = Offset(size.width, gy),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+
+            // Average dashed horizontal line
+            if (chart.averageValue > 0) {
+                val avgRatio = (chart.averageValue / maxVal).toFloat().coerceIn(0f, 1f)
+                val avgY = topPad + usableHeight * (1f - avgRatio)
+                drawLine(
+                    color = avgColor,
+                    start = Offset(0f, avgY),
+                    end = Offset(size.width, avgY),
+                    strokeWidth = 1.8.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+                )
+            }
+
+            val points = totals.mapIndexed { idx, value ->
+                val x = idx * slotWidth + slotWidth / 2f
+                val ratio = (value / maxVal).toFloat().coerceIn(0f, 1f)
+                val y = topPad + usableHeight * (1f - ratio)
+                Offset(x, y)
+            }
+
+            if (points.size >= 2) {
+                val strokePath = Path().apply {
+                    moveTo(points[0].x, points[0].y)
+                    for (i in 0 until points.lastIndex) {
+                        val p0 = points[i]
+                        val p1 = points[i + 1]
+                        val midX = (p0.x + p1.x) / 2f
+                        cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                    }
+                }
+
+                val fillPath = Path().apply {
+                    addPath(strokePath)
+                    lineTo(points.last().x, topPad + usableHeight)
+                    lineTo(points.first().x, topPad + usableHeight)
+                    close()
+                }
+
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            lineColor.copy(alpha = 0.28f),
+                            lineColor.copy(alpha = 0.02f)
+                        ),
+                        startY = topPad,
+                        endY = topPad + usableHeight
+                    )
+                )
+
+                drawPath(
+                    path = strokePath,
+                    color = lineColor,
+                    style = Stroke(
+                        width = 3.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+            }
+
+            // Data point circles
+            points.forEachIndexed { idx, pt ->
+                val isSelected = idx == points.lastIndex
+                if (isSelected) {
+                    drawCircle(
+                        color = lineColor.copy(alpha = 0.24f),
+                        radius = 10.dp.toPx(),
+                        center = pt
+                    )
+                }
+                drawCircle(
+                    color = lineColor,
+                    radius = if (isSelected) 5.5.dp.toPx() else 4.dp.toPx(),
+                    center = pt
+                )
+                drawCircle(
+                    color = dotCenterColor,
+                    radius = if (isSelected) 2.5.dp.toPx() else 1.8.dp.toPx(),
+                    center = pt
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Month labels + compact amount right below each point
+        Row(modifier = Modifier.fillMaxWidth()) {
+            labels.forEachIndexed { idx, label ->
+                val isSelected = idx == labels.lastIndex
+                val amountVal = totals.getOrNull(idx)?.toLong() ?: 0L
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = label,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 10.sp,
+                        color = if (isSelected) ArtosColors.PrimaryGreen else ArtosColors.TextMuted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = formatCompactRupiah(amountVal),
+                        fontFamily = RobotoNumbers,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = 9.sp,
+                        color = if (isSelected) ArtosColors.TextPrimary else ArtosColors.TextMuted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun formatCompactRupiah(amount: Long): String {
+    val absVal = abs(amount)
+    return when {
+        absVal >= 1_000_000_000L -> String.format(Locale.US, "%.1fM", absVal / 1_000_000_000.0)
+        absVal >= 1_000_000L -> String.format(Locale.US, "%.1fjt", absVal / 1_000_000.0)
+        absVal >= 1_000L -> "${absVal / 1_000L}rb"
+        else -> absVal.toString()
+    }
+}
+
+@Composable
 private fun FinancialInsightsCard(insights: ArtosModels.FinancialInsights) {
+    val s = artosStrings
     val trendBadge = when (insights.spendingTrend) {
-        "up" -> Triple("↑ Naik ${formatExpensePercentage(abs(insights.spendingChangePercent))}", ArtosColors.SoftRed, ArtosColors.DangerRed)
-        "down" -> Triple("↓ Turun ${formatExpensePercentage(abs(insights.spendingChangePercent))}", ArtosColors.SoftGreen, ArtosColors.PrimaryGreen)
-        else -> Triple("→ Stabil", ArtosColors.Background, ArtosColors.TextMuted)
+        "up" -> Triple("↑ ${s.trendUp} ${formatExpensePercentage(abs(insights.spendingChangePercent))}", ArtosColors.SoftRed, ArtosColors.DangerRed)
+        "down" -> Triple("↓ ${s.trendDown} ${formatExpensePercentage(abs(insights.spendingChangePercent))}", ArtosColors.SoftGreen, ArtosColors.PrimaryGreen)
+        else -> Triple("→ ${s.trendStable}", ArtosColors.Background, ArtosColors.TextMuted)
     }
 
     Column(
@@ -237,7 +463,7 @@ private fun FinancialInsightsCard(insights: ArtosModels.FinancialInsights) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Financial Insights",
+                text = s.financialInsightsTitle,
                 fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
@@ -264,12 +490,12 @@ private fun FinancialInsightsCard(insights: ArtosModels.FinancialInsights) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             InsightMetricTile(
-                label = "Rata-rata / Hari",
+                label = s.dailyAverage,
                 value = CurrencyUtils.formatRupiah(insights.dailySpendingAverage),
                 modifier = Modifier.weight(1f)
             )
             InsightMetricTile(
-                label = "Saving Rate",
+                label = s.savingRate,
                 value = String.format(Locale.US, "%.1f%%", insights.savingRatePercent),
                 modifier = Modifier.weight(1f)
             )
@@ -280,12 +506,12 @@ private fun FinancialInsightsCard(insights: ArtosModels.FinancialInsights) {
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             InsightMetricTile(
-                label = "Kategori Terbesar",
-                value = if (insights.largestExpenseAmount > 0) insights.largestExpenseCategory else "-",
+                label = s.topCategory,
+                value = if (insights.largestExpenseAmount > 0) s.translateCategory(insights.largestExpenseCategory) else "-",
                 modifier = Modifier.weight(1f)
             )
             InsightMetricTile(
-                label = "Hari Tertinggi",
+                label = s.peakSpendingDay,
                 value = if (insights.highestSpendingAmount > 0) insights.highestSpendingDate else "-",
                 modifier = Modifier.weight(1f)
             )
@@ -324,74 +550,11 @@ private fun InsightMetricTile(
 }
 
 @Composable
-private fun SixMonthExpenseBarChart(chart: ArtosModels.SixMonthChart) {
-    val totals = chart.monthlyTotals
-    val labels = chart.monthLabels
-    if (totals.isEmpty()) return
-
-    val maxVal = max(totals.maxOrNull() ?: 0.0, chart.averageValue).coerceAtLeast(1.0)
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(140.dp)
-        ) {
-            val count = totals.size
-            val slotWidth = size.width / count
-            val barWidth = (slotWidth * 0.48f).coerceAtMost(32.dp.toPx())
-            val chartHeight = size.height - 8.dp.toPx()
-
-            // Average dashed line
-            if (chart.averageValue > 0) {
-                val avgY = chartHeight - ((chart.averageValue / maxVal).toFloat() * chartHeight)
-                drawLine(
-                    color = ArtosColors.ProgressOrange,
-                    start = Offset(0f, avgY),
-                    end = Offset(size.width, avgY),
-                    strokeWidth = 2.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-                )
-            }
-
-            totals.forEachIndexed { idx, value ->
-                val ratio = (value / maxVal).toFloat().coerceIn(0f, 1f)
-                val barHeight = (ratio * chartHeight).coerceAtLeast(if (value > 0) 6.dp.toPx() else 3.dp.toPx())
-                val left = idx * slotWidth + (slotWidth - barWidth) / 2f
-                val top = chartHeight - barHeight
-                val isSelected = idx == count - 1
-                drawRoundRect(
-                    color = if (isSelected) ArtosColors.PrimaryGreen else ArtosColors.SoftGreen,
-                    topLeft = Offset(left, top),
-                    size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Row(modifier = Modifier.fillMaxWidth()) {
-            labels.forEachIndexed { idx, label ->
-                Text(
-                    text = label,
-                    fontFamily = PlusJakartaSans,
-                    fontWeight = if (idx == labels.lastIndex) FontWeight.Bold else FontWeight.Normal,
-                    fontSize = 10.sp,
-                    color = if (idx == labels.lastIndex) ArtosColors.PrimaryGreen else ArtosColors.TextMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun CategoryBreakdownRow(
     summary: ArtosModels.CategorySummary,
     monthlyTotal: Long
 ) {
+    val s = artosStrings
     val percentage = if (monthlyTotal > 0) (summary.total.toDouble() / monthlyTotal) * 100.0 else 0.0
     val iconRes = CategoryUtils.getTransactionIconRes(summary.category, CategoryUtils.TYPE_PENGELUARAN)
 
@@ -423,7 +586,7 @@ private fun CategoryBreakdownRow(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = summary.category,
+                    text = s.translateCategory(summary.category),
                     fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
@@ -470,7 +633,7 @@ private fun MonthYearPickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = Color.White,
+            color = ArtosColors.CardSurface,
             shadowElevation = 8.dp
         ) {
             Column(
@@ -528,7 +691,7 @@ private fun MonthYearPickerDialog(
                                     .weight(1f)
                                     .padding(vertical = 4.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) ArtosColors.PrimaryGreen else Color.White)
+                                    .background(if (isSelected) ArtosColors.PrimaryGreen else ArtosColors.Background)
                                     .border(
                                         1.dp,
                                         if (isSelected) ArtosColors.PrimaryGreen else ArtosColors.Border,
